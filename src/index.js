@@ -1186,6 +1186,14 @@ export default {
         )
       `).run();
 
+      await env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS rate_limits (
+          key TEXT PRIMARY KEY,
+          count INTEGER NOT NULL,
+          window_start INTEGER NOT NULL
+        )
+      `).run();
+
       // Bootstrap the admin account only from a secret, never from hardcoded
       // credentials. Set via `wrangler secret put ADMIN_PASSWORD` or .dev.vars.
       // Also re-synced on every request when the secret no longer matches the
@@ -1249,6 +1257,45 @@ export default {
         console.error("Audit log failed", err);
       }
     };
+
+    // Per-user throttle for endpoints that trigger paid Gemini calls
+    // (negotiations and fresh explanation generation). Fixed window keyed by
+    // username+action in D1. Returns 0 when allowed, otherwise the number of
+    // seconds until the window resets. Fails open on DB errors: for an
+    // emergency-resource system, availability of negotiation beats strict
+    // cost-control enforcement.
+    const checkRateLimit = async (action, maxPerWindow, windowMs) => {
+      const key = `${sessionUser ? sessionUser.username : "anon"}:${action}`;
+      const now = Date.now();
+      try {
+        const row = await env.DB.prepare("SELECT * FROM rate_limits WHERE key = ?")
+          .bind(key)
+          .first();
+        if (row && now - row.window_start < windowMs) {
+          if (row.count >= maxPerWindow) {
+            return Math.ceil((row.window_start + windowMs - now) / 1000);
+          }
+          await env.DB.prepare("UPDATE rate_limits SET count = count + 1 WHERE key = ?")
+            .bind(key)
+            .run();
+        } else {
+          await env.DB.prepare(
+            "INSERT OR REPLACE INTO rate_limits (key, count, window_start) VALUES (?, 1, ?)"
+          )
+            .bind(key, now)
+            .run();
+        }
+      } catch (err) {
+        console.error("Rate limit check failed", err);
+      }
+      return 0;
+    };
+
+    const rateLimited = (retryAfterSeconds) =>
+      new Response(JSON.stringify({ error: "Rate limit exceeded. Try again shortly." }), {
+        status: 429,
+        headers: { ...corsHeaders, "Retry-After": String(retryAfterSeconds) }
+      });
 
     // --- API Routes ---
 
@@ -1422,6 +1469,8 @@ export default {
         if (!isNonEmptyString(requestId, 64)) {
           return badRequest("Invalid 'requestId'.");
         }
+        const wait = await checkRateLimit("negotiate", 10, 60 * 1000);
+        if (wait > 0) return rateLimited(wait);
         const doStub = getNegotiationStub(env);
         const decision = await doStub.runNegotiation(requestId);
 
@@ -1449,6 +1498,8 @@ export default {
         if (!isNonEmptyString(type, 60) || validUrgency === null) {
           return badRequest("Invalid 'type' or 'urgency' (integer 0-100 required).");
         }
+        const wait = await checkRateLimit("negotiate", 10, 60 * 1000);
+        if (wait > 0) return rateLimited(wait);
         const doStub = getNegotiationStub(env);
         const decision = await doStub.submitRequest(type, validUrgency);
 
@@ -1589,6 +1640,16 @@ export default {
         return new Response(
           JSON.stringify({ explanation: decision.explanation || "" }),
           { headers: corsHeaders }
+        );
+      }
+
+      // Throttle fresh generations per user; when over the limit, degrade to
+      // the stored baseline explanation instead of failing the request.
+      const explainWait = await checkRateLimit("explain", 6, 60 * 1000);
+      if (explainWait > 0) {
+        return new Response(
+          JSON.stringify({ explanation: decision.explanation || "" }),
+          { headers: { ...corsHeaders, "Retry-After": String(explainWait) } }
         );
       }
 

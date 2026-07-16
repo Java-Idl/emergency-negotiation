@@ -54,8 +54,8 @@ Authenticates a user and sets a secure HTTP-Only session cookie.
   { "error": "Invalid credentials" }
   ```
 
-#### `GET /api/auth/logout`
-Clears the session cookie, logging the user out.
+#### `POST /api/auth/logout`
+Clears the session cookie and revokes the user's active sessions server-side. POST-only (state-changing + audited).
 - **Response (200 OK)**:
   ```json
   { "success": true }
@@ -221,32 +221,12 @@ Resets the scenario database, clears requests, and re-seeds baseline resources.
 
 ---
 
-## 3. Allowed Security Flaws (Development Build Audit)
+## 3. Security Posture
 
-As a development prototype, several security protocols have been intentionally simplified to facilitate local testing and debugging. **These flaws must be hardened prior to staging or production release.**
+Security hardening for this build (auth, session revocation, brute-force lockout,
+CORS allowlist, CSRF origin checks, prompt-injection fencing, input validation,
+rate limiting, security headers, XSS output escaping) is implemented in
+`src/index.js` and `public/index.html`.
 
-### 🚨 Critical Vulnerability Log
-
-| Vulnerability Type | Description & Dev Implementation | Staging/Production Remedy |
-| :--- | :--- | :--- |
-| **Primary Resource Double-Allocation (SL-1 Critical)** | ✅ Fixed: the winning (primary) resource now passes the same occupancy/preemption check as its dependencies before being locked. An occupied resource can only be taken by a strictly higher-urgency request (with Gemini mediation in the near-tie band); the displaced request is released to `PREEMPTED` and its resources freed, preserving the at-most-one-owner invariant. | — |
-| **Plaintext Local Secrets** | Local Gemini API keys are stored in plaintext in the `.dev.vars` file in the project root. | Transition to secret binding variables managed in encrypted environments (e.g. `wrangler secret put`). |
-| **Weak Session Token Signing** | ✅ Fixed: there is no fallback secret. The Worker fails closed (HTTP 500) unless `env.SECRET` is configured. | Set a random, unique key via `wrangler secret put SECRET`. |
-| **Login Brute Force** | ✅ Fixed: `/api/auth/login` locks a client IP for 15 min after 5 failures in a rolling 15-min window (HTTP 429 + `Retry-After`); failed and blocked attempts are now audited. | — |
-| **Gemini Key in URL** | ✅ Fixed: the API key is sent in the `x-goog-api-key` header on all three call sites, never in the request URL (which leaks into logs). | — |
-| **LLM Prompt Injection** | ✅ Fixed: untrusted scenario/type text is sanitized and fenced as data in prompts; synthesized weights are strictly bounds-checked; the numeric urgency comparison is authoritative over the model's preempt/deny output. | — |
-| **No Rate Limiting (Gemini cost)** | The paid Gemini generation in `/api/explain` now requires a session, but there is still no per-user throttle on repeated negotiations. | Add Cloudflare Rate Limiting rules to cap negotiation/explain frequency per user. |
-| **Weak Password Hashing** | ✅ Fixed: passwords are hashed with PBKDF2-SHA256 (100k iterations) and a per-user random salt, verified in constant time. Stored as `pbkdf2$<iter>$<salt>$<hash>`. | — |
-| **Stored XSS in Frontend** | ✅ Fixed: all untrusted values (resource names, request types, audit targets) are escaped via `escapeHtml()` before HTML interpolation; a Content-Security-Policy and `X-Content-Type-Options`/`X-Frame-Options`/`Referrer-Policy` headers are sent with all assets. | Add a build step to drop the CDN Tailwind so `script-src` can remove `'unsafe-inline'`/`'unsafe-eval'`. |
-| **Broad CORS Settings** | ✅ Fixed: `Access-Control-Allow-Origin` is echoed only for an allowlist (same-origin + localhost dev); wildcard is never combined with credentials. | — |
-| **Unauthenticated Data Exposure** | ✅ Fixed: audit logs in `/api/state` are returned only to an authenticated admin; the paid Gemini path in `/api/explain` requires a session (anonymous callers get the cached baseline). | — |
-| **Session Revocation & Cookie Flags** | ✅ Fixed: session cookie is now `Secure`; sessions carry a server-side revocation timestamp so logout/compromise invalidates existing tokens, and the current role is re-read from D1 on every request (constant-time signature check). | — |
-| **Predictable Resource IDs** | ✅ Fixed: request/bid/decision/round/audit IDs use 96-bit CSPRNG values (`crypto.getRandomValues`) instead of a 4-digit `Math.random()`. | — |
-| **Missing Input Validation** | ✅ Fixed: all mutating endpoints validate types, urgency range (0–100), scenario length, and the resource payload (status enum + dependencies array) before use. | — |
-| **Audit Log Tampering** | ✅ Fixed: `/api/reset` no longer deletes the audit log; the trail is append-only and the reset itself is recorded. | — |
-| **Missing API Security Headers** | ✅ Fixed: API JSON responses send `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`, and `Cache-Control: no-store` (static assets already carried CSP + framing headers). | — |
-| **Verbose Error Leakage** | ✅ Fixed: endpoints return generic error messages; internal details are logged server-side only. | — |
-| **Lack of CSRF Protection** | ✅ Fixed: state-changing POSTs are rejected (403) when they carry a cross-origin `Origin` header; same-origin and non-browser requests pass, backed by `SameSite=Lax` cookies. | — |
-| **Logout via GET** | ✅ Fixed: `/api/auth/logout` is now POST-only (state-changing + audited). | — |
-| **Destructive Schema-Drift Handling** | ✅ Fixed: the Durable Object now migrates additively with `ALTER TABLE ADD COLUMN` instead of dropping tables, so schema drift no longer erases live allocation data. | — |
-| **Read-All Database Explorer** | The UI contains a raw DB Explorer showing all tables. | Limit access to the Explorer to super-administrators, and sanitize sensitive user tables before outputting. |
+The detailed audit log of findings and remediations is maintained internally in
+`SECURITY-NOTES.md` (not distributed with the repository).

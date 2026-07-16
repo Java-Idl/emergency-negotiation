@@ -631,6 +631,8 @@
         document.getElementById('scenarioSelect')
       ];
 
+      const dbExplorerBtn = document.getElementById('btnDbExplorer');
+
       if (role === 'admin') {
         viewerBtn.className = "px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] hover:text-[#4a3a35] rounded-full transition-all";
         adminBtn.className = "px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm";
@@ -638,6 +640,7 @@
           btn.classList.remove('opacity-40', 'pointer-events-none');
           btn.disabled = false;
         });
+        dbExplorerBtn.classList.remove('hidden');
       } else {
         adminBtn.className = "px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] hover:text-[#4a3a35] rounded-full transition-all";
         viewerBtn.className = "px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm";
@@ -645,6 +648,8 @@
           btn.classList.add('opacity-40', 'pointer-events-none');
           btn.disabled = true;
         });
+        dbExplorerBtn.classList.add('hidden');
+        closeDbExplorer();
       }
     }
 
@@ -738,8 +743,9 @@
       document.getElementById("resLocation").value = "";
     }
 
-    // SQLite Database Explorer Controls
+    // SQLite Database Explorer Controls (admin only)
     function toggleDbExplorer() {
+      if (currentRole !== 'admin') return;
       const modal = document.getElementById("dbExplorerModal");
       modal.classList.remove("hidden");
       setTimeout(() => {
