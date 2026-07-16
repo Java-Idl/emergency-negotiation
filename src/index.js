@@ -38,7 +38,13 @@ async function verifySession(cookieHeader, secret, env) {
   const session = cookies["session"];
   if (!session) return null;
 
-  const parts = decodeURIComponent(session).split(":");
+  let decodedSession;
+  try {
+    decodedSession = decodeURIComponent(session);
+  } catch (e) {
+    return null;
+  }
+  const parts = decodedSession.split(":");
   if (parts.length !== 4) return null;
 
   const [username, role, expires, sig] = parts;
@@ -130,6 +136,12 @@ async function verifyPassword(password, stored) {
   return timingSafeEqual(actualHex, expectedHex);
 }
 
+// Whether this isolate has already reconciled the admin password hash against
+// env.ADMIN_PASSWORD. Checked once per isolate lifetime (isolates cycle on
+// redeploy/secret rotation) rather than on every request, since the
+// reconciliation involves a full PBKDF2 verify (100k iterations).
+let adminPasswordSynced = false;
+
 // Helper to get Durable Object stub
 function getNegotiationStub(env) {
   const doId = env.NEGOTIATION.idFromName("global");
@@ -186,6 +198,10 @@ function validateResource(res) {
   if (!isNonEmptyString(res.name, 120)) return "Invalid resource name.";
   if (!isNonEmptyString(res.location, 120)) return "Invalid resource location.";
   if (!VALID_RESOURCE_STATUSES.has(res.status)) return "Invalid resource status.";
+  if (res.distance !== undefined) {
+    const d = Number(res.distance);
+    if (!Number.isFinite(d) || d <= 0 || d > 1000) return "Invalid resource distance.";
+  }
   if (res.dependencies_json !== undefined) {
     try {
       const deps = JSON.parse(res.dependencies_json);
@@ -204,28 +220,30 @@ export class NegotiationCoordinator extends DurableObject {
     super(ctx, env);
     this.env = env;
     this.initializeDatabase();
+    // Durable Objects are single-threaded but interleave concurrent requests
+    // at await boundaries. runNegotiation awaits Gemini calls mid-transaction,
+    // so without serialization two concurrent negotiations for the same
+    // resource type can both read it as free and double-allocate it.
+    this.negotiationQueue = Promise.resolve();
   }
 
   initializeDatabase() {
-    // Check if the existing tables are stale (missing columns like round_num in bids or subtype in resources)
-    try {
-      const bidsInfo = Array.from(this.ctx.storage.sql.exec("PRAGMA table_info(bids)"));
-      const hasRoundNum = bidsInfo.some(col => col.name === "round_num");
-
-      const resInfo = Array.from(this.ctx.storage.sql.exec("PRAGMA table_info(resources)"));
-      const hasSubtype = resInfo.some(col => col.name === "subtype");
-
-      if ((bidsInfo.length > 0 && !hasRoundNum) || (resInfo.length > 0 && !hasSubtype)) {
-        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS resources");
-        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS requests");
-        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS bids");
-        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS decisions");
-        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS negotiation_rounds");
-        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS environment");
+    // Non-destructive schema migration. Older table versions are missing some
+    // columns (round_num on bids, subtype on resources). Add them additively
+    // with ALTER TABLE instead of dropping the tables — dropping would erase
+    // live allocation state, an availability/integrity failure for a system
+    // that tracks emergency resource ownership.
+    const safeExec = (sql) => {
+      try {
+        this.ctx.storage.sql.exec(sql);
+      } catch (e) {
+        // Table absent (fresh DO) or column already present — both are fine;
+        // CREATE TABLE IF NOT EXISTS below handles first-time creation.
       }
-    } catch (e) {
-      console.warn("Table inspection failed (normal if tables don't exist yet):", e);
-    }
+    };
+    safeExec("ALTER TABLE bids ADD COLUMN round_num INTEGER NOT NULL DEFAULT 1");
+    safeExec("ALTER TABLE resources ADD COLUMN subtype TEXT NOT NULL DEFAULT ''");
+    safeExec("ALTER TABLE resources ADD COLUMN distance INTEGER NOT NULL DEFAULT 5");
 
     // Initialize SQLite tables in Durable Object storage
     this.ctx.storage.sql.exec(`
@@ -238,7 +256,8 @@ export class NegotiationCoordinator extends DurableObject {
         status TEXT NOT NULL,
         location TEXT NOT NULL,
         dependencies_json TEXT,
-        allocated_to TEXT
+        allocated_to TEXT,
+        distance INTEGER NOT NULL DEFAULT 5
       );
     `);
 
@@ -324,24 +343,24 @@ export class NegotiationCoordinator extends DurableObject {
 
     // Seed realistic resources representing all required components
     this.ctx.storage.sql.exec(`
-      INSERT INTO resources (id, type, subtype, name, capacity, status, location, dependencies_json, allocated_to) VALUES
-      ('ICU-01', 'ICU Bed', 'Bed', 'ICU Bed A', 100, 'STANDBY', 'Wing A', '["Staff:Nurse"]', NULL),
-      ('ICU-02', 'ICU Bed', 'Bed', 'ICU Bed B', 100, 'STANDBY', 'Wing B', '["Staff:Nurse"]', NULL),
-      ('ICU-03', 'ICU Bed', 'Bed', 'ICU Bed C', 100, 'STANDBY', 'Wing C', '["Staff:Nurse"]', NULL),
-      
-      ('OR-01', 'Operating Room', 'OR', 'Surgical Suite 1', 100, 'STANDBY', 'Floor 2', '["Staff:Surgeon", "Staff:Anesthesiologist", "Equipment:Ventilator"]', NULL),
-      ('OR-02', 'Operating Room', 'OR', 'Surgical Suite 2', 100, 'STANDBY', 'Floor 2', '["Staff:Surgeon", "Staff:Anesthesiologist"]', NULL),
-      
-      ('Staff-Nurse-A', 'Staff', 'Nurse', 'Nurse Clara (ICU Specialist)', 100, 'STANDBY', 'Wing A', '[]', NULL),
-      ('Staff-Nurse-B', 'Staff', 'Nurse', 'Nurse John (ICU Specialist)', 100, 'STANDBY', 'Wing B', '[]', NULL),
-      ('Staff-Surgeon-A', 'Staff', 'Surgeon', 'Dr. Evans (Trauma Surgeon)', 100, 'STANDBY', 'Surgical Dept', '[]', NULL),
-      ('Staff-Anesth-A', 'Staff', 'Anesthesiologist', 'Dr. Miller (Anesthesiologist)', 100, 'STANDBY', 'Surgical Dept', '[]', NULL),
-      ('Staff-ERDoc-A', 'Staff', 'ER Doctor', 'Dr. Green (ER Physician)', 100, 'STANDBY', 'ER Wing', '[]', NULL),
-      
-      ('Vent-01', 'Equipment', 'Ventilator', 'Ventilator 1', 100, 'STANDBY', 'Storage Room 1', '[]', NULL),
-      ('Vent-02', 'Equipment', 'Ventilator', 'Ventilator 2', 100, 'STANDBY', 'Storage Room 2', '[]', NULL),
-      
-      ('ER-Bay-01', 'Emergency Facility', 'ER Bay', 'ER Resuscitation Bay 1', 100, 'STANDBY', 'ER Wing', '["Staff:ER Doctor"]', NULL)
+      INSERT INTO resources (id, type, subtype, name, capacity, status, location, dependencies_json, allocated_to, distance) VALUES
+      ('ICU-01', 'ICU Bed', 'Bed', 'ICU Bed A', 100, 'STANDBY', 'Wing A', '["Staff:Nurse"]', NULL, 3),
+      ('ICU-02', 'ICU Bed', 'Bed', 'ICU Bed B', 100, 'STANDBY', 'Wing B', '["Staff:Nurse"]', NULL, 5),
+      ('ICU-03', 'ICU Bed', 'Bed', 'ICU Bed C', 100, 'STANDBY', 'Wing C', '["Staff:Nurse"]', NULL, 8),
+
+      ('OR-01', 'Operating Room', 'OR', 'Surgical Suite 1', 100, 'STANDBY', 'Floor 2', '["Staff:Surgeon", "Staff:Anesthesiologist", "Equipment:Ventilator"]', NULL, 4),
+      ('OR-02', 'Operating Room', 'OR', 'Surgical Suite 2', 100, 'STANDBY', 'Floor 2', '["Staff:Surgeon", "Staff:Anesthesiologist"]', NULL, 6),
+
+      ('Staff-Nurse-A', 'Staff', 'Nurse', 'Nurse Clara (ICU Specialist)', 100, 'STANDBY', 'Wing A', '[]', NULL, 2),
+      ('Staff-Nurse-B', 'Staff', 'Nurse', 'Nurse John (ICU Specialist)', 100, 'STANDBY', 'Wing B', '[]', NULL, 4),
+      ('Staff-Surgeon-A', 'Staff', 'Surgeon', 'Dr. Evans (Trauma Surgeon)', 100, 'STANDBY', 'Surgical Dept', '[]', NULL, 5),
+      ('Staff-Anesth-A', 'Staff', 'Anesthesiologist', 'Dr. Miller (Anesthesiologist)', 100, 'STANDBY', 'Surgical Dept', '[]', NULL, 6),
+      ('Staff-ERDoc-A', 'Staff', 'ER Doctor', 'Dr. Green (ER Physician)', 100, 'STANDBY', 'ER Wing', '[]', NULL, 3),
+
+      ('Vent-01', 'Equipment', 'Ventilator', 'Ventilator 1', 100, 'STANDBY', 'Storage Room 1', '[]', NULL, 2),
+      ('Vent-02', 'Equipment', 'Ventilator', 'Ventilator 2', 100, 'STANDBY', 'Storage Room 2', '[]', NULL, 7),
+
+      ('ER-Bay-01', 'Emergency Facility', 'ER Bay', 'ER Resuscitation Bay 1', 100, 'STANDBY', 'ER Wing', '["Staff:ER Doctor"]', NULL, 3)
     `);
     return { success: true };
   }
@@ -358,14 +377,15 @@ export class NegotiationCoordinator extends DurableObject {
   // RPC method to add or replace a resource
   async addResource(res) {
     this.ctx.storage.sql.exec(
-      "INSERT OR REPLACE INTO resources (id, type, subtype, name, capacity, status, location, dependencies_json, allocated_to) VALUES (?, ?, ?, ?, 100, ?, ?, ?, NULL)",
+      "INSERT OR REPLACE INTO resources (id, type, subtype, name, capacity, status, location, dependencies_json, allocated_to, distance) VALUES (?, ?, ?, ?, 100, ?, ?, ?, NULL, ?)",
       res.id,
       res.type,
       res.subtype,
       res.name,
       res.status,
       res.location,
-      res.dependencies_json || "[]"
+      res.dependencies_json || "[]",
+      Number.isFinite(res.distance) ? res.distance : 5
     );
     return { success: true };
   }
@@ -602,8 +622,67 @@ Answer rules:
     return { success: true, requestId };
   }
 
-  // RPC method to run negotiation for an existing request ID
+  // Decide whether an incoming request may preempt the current occupant of a
+  // resource. The numeric urgency comparison is authoritative; Gemini only
+  // arbitrates the narrow near-tie band (0 < delta < 15) and can never
+  // override the rule that an occupant is displaced solely by a strictly
+  // higher urgency. Used for BOTH dependency and primary (winning) resources
+  // so the ethical policy is applied uniformly.
+  async evaluatePreemption(occupiedResource, incoming, scenarioContext) {
+    // Free, or already held by this same request (re-negotiation): no contest.
+    if (!occupiedResource.allocated_to || occupiedResource.allocated_to === incoming.requestId) {
+      return { approved: true, occupiedRequest: null, reason: "Resource available to this request." };
+    }
+    const occupiedRequest = Array.from(
+      this.ctx.storage.sql.exec("SELECT * FROM requests WHERE id = ?", occupiedResource.allocated_to)
+    )[0];
+    if (!occupiedRequest) {
+      // Dangling allocation pointer — safe to treat as free.
+      return { approved: true, occupiedRequest: null, reason: "Occupant request missing; treated as free." };
+    }
+    const urgencyDiff = incoming.urgency - occupiedRequest.urgency;
+    if (urgencyDiff <= 0) {
+      return {
+        approved: false,
+        occupiedRequest,
+        reason: `Denied: incoming urgency (${incoming.urgency}) does not exceed occupant ${occupiedRequest.id} (${occupiedRequest.urgency}).`
+      };
+    }
+    if (urgencyDiff >= 15) {
+      return {
+        approved: true,
+        occupiedRequest,
+        reason: `Automatic preemption: urgency delta of ${urgencyDiff} exceeds ethical limit.`
+      };
+    }
+    const mediationResult = await this.mediatePreemption(
+      { id: incoming.requestId, urgency: incoming.urgency, type: incoming.type },
+      occupiedRequest,
+      occupiedResource,
+      scenarioContext
+    );
+    return {
+      approved: mediationResult.decision === "PREEMPT" && urgencyDiff > 0,
+      occupiedRequest,
+      reason: `Mediation: ${mediationResult.decision}. ${mediationResult.justification}`
+    };
+  }
+
+  // RPC method to run negotiation for an existing request ID. Serialized
+  // through negotiationQueue so concurrent calls never interleave their
+  // read-check-allocate sequence at an await boundary.
   async runNegotiation(requestId) {
+    const run = this.negotiationQueue.then(
+      () => this._runNegotiationInternal(requestId),
+      () => this._runNegotiationInternal(requestId)
+    );
+    // Swallow rejections in the queue chain itself so one failed negotiation
+    // doesn't permanently poison the queue for subsequent callers.
+    this.negotiationQueue = run.catch(() => {});
+    return run;
+  }
+
+  async _runNegotiationInternal(requestId) {
     // 1. Fetch request details
     const reqRow = Array.from(
       this.ctx.storage.sql.exec("SELECT * FROM requests WHERE id = ?", requestId)
@@ -679,22 +758,6 @@ Answer rules:
       'OCCUPIED': 0.2
     };
 
-    const resourceDistances = {
-      'ICU-01': 3,
-      'ICU-02': 5,
-      'ICU-03': 8,
-      'OR-01': 4,
-      'OR-02': 6,
-      'Staff-Nurse-A': 2,
-      'Staff-Nurse-B': 4,
-      'Staff-Surgeon-A': 5,
-      'Staff-Anesth-A': 6,
-      'Staff-ERDoc-A': 3,
-      'Vent-01': 2,
-      'Vent-02': 7,
-      'ER-Bay-01': 3
-    };
-
     let excludedResourceIds = [];
     let winningResource = null;
     let roundNum = 1;
@@ -712,7 +775,7 @@ Answer rules:
         if (excludedResourceIds.includes(res.id)) continue;
 
         const baseAvail = statusAvailability[res.status] || 0.5;
-        const dist = resourceDistances[res.id] || 5;
+        const dist = res.distance || 5;
 
         const score_avail = baseAvail * w_avail * 10;
         const score_dist = (1 / dist) * w_dist * 10;
@@ -757,13 +820,40 @@ Answer rules:
       const topBid = activeBids[0];
       const candidateResource = candidates.find(c => c.id === topBid.resource_id);
 
-      // Evaluate dependencies
-      const deps = JSON.parse(candidateResource.dependencies_json || "[]");
       let dependencyCheckFailed = false;
       let bypassReason = "";
       let preemptedLocks = [];
 
-      for (const depStr of deps) {
+      // SL-1 fix: the winning (primary) resource must pass the same occupancy /
+      // preemption check as its dependencies before it can be locked. Without
+      // this, an already-OCCUPIED resource could be silently reassigned,
+      // leaving two requests believing they own the same critical resource.
+      if (candidateResource.allocated_to || candidateResource.status === 'OCCUPIED') {
+        const primaryDecision = await this.evaluatePreemption(
+          candidateResource,
+          { requestId, urgency, type },
+          scenarioContext
+        );
+        if (!primaryDecision.approved) {
+          dependencyCheckFailed = true;
+          bypassReason = `Primary resource ${candidateResource.id} occupied. ${primaryDecision.reason}`;
+        } else if (primaryDecision.occupiedRequest) {
+          preemptedLocks.push({
+            resourceId: candidateResource.id,
+            preemption: true,
+            preemptedRequestId: primaryDecision.occupiedRequest.id,
+            justification: `Primary preemption: ${primaryDecision.reason}`
+          });
+        }
+      }
+
+      // Evaluate dependencies (skipped when the primary check already failed).
+      // allocatedDepIds tracks resources already claimed as a dependency in
+      // this round so a request needing e.g. two nurses can't be satisfied by
+      // matching the same nurse twice.
+      const deps = JSON.parse(candidateResource.dependencies_json || "[]");
+      const allocatedDepIds = [];
+      for (const depStr of (dependencyCheckFailed ? [] : deps)) {
         const [depType, depSubtype] = depStr.split(":");
         const depResources = Array.from(
           this.ctx.storage.sql.exec(
@@ -773,9 +863,10 @@ Answer rules:
           )
         );
 
-        let freeDep = depResources.find(r => r.status === 'STANDBY' || !r.allocated_to);
+        let freeDep = depResources.find(r => !allocatedDepIds.includes(r.id) && (r.status === 'STANDBY' || !r.allocated_to));
 
         if (freeDep) {
+          allocatedDepIds.push(freeDep.id);
           preemptedLocks.push({
             resourceId: freeDep.id,
             preemption: false
@@ -787,6 +878,7 @@ Answer rules:
           let occupiedRequest = null;
 
           for (const occupiedDep of depResources) {
+            if (allocatedDepIds.includes(occupiedDep.id)) continue;
             if (occupiedDep.allocated_to) {
               const activeReqRow = Array.from(
                 this.ctx.storage.sql.exec(
@@ -831,6 +923,7 @@ Answer rules:
             }
 
             if (preemptionApproved) {
+              allocatedDepIds.push(bestPreemptCandidate.id);
               preemptedLocks.push({
                 resourceId: bestPreemptCandidate.id,
                 preemption: true,
@@ -902,9 +995,12 @@ Answer rules:
       let preemptionSummary = [];
       for (const lock of preemptedLocks) {
         if (lock.preemption) {
-          // Free resources currently locked to preempted request
+          // Free resources currently locked to preempted request. Status must
+          // be set to OCCUPIED here too, not just allocated_to — otherwise a
+          // preempted resource stays 'STANDBY' and a later negotiation can
+          // match it as free even though it's now held by requestId.
           this.ctx.storage.sql.exec(
-            "UPDATE resources SET allocated_to = ? WHERE id = ?",
+            "UPDATE resources SET status = 'OCCUPIED', allocated_to = ? WHERE id = ?",
             requestId,
             lock.resourceId
           );
@@ -1041,6 +1137,17 @@ export default {
       return new Response(null, { headers });
     }
 
+    // CSRF defense-in-depth: reject state-changing requests that carry a
+    // cross-origin Origin header. Same-origin requests (Origin in the
+    // allowlist) and non-browser clients (no Origin header) pass through;
+    // SameSite=Lax on the session cookie covers the remaining cases.
+    if (request.method === "POST" && requestOrigin && !allowOrigin) {
+      return new Response(
+        JSON.stringify({ error: "Cross-origin request rejected." }),
+        { status: 403, headers: { "Content-Type": "application/json", "Vary": "Origin" } }
+      );
+    }
+
     // Programmatic auto-seeding of local D1 database
     try {
       await env.DB.prepare(`
@@ -1081,8 +1188,11 @@ export default {
 
       // Bootstrap the admin account only from a secret, never from hardcoded
       // credentials. Set via `wrangler secret put ADMIN_PASSWORD` or .dev.vars.
-      if (env.ADMIN_PASSWORD) {
-        const adminUser = await env.DB.prepare("SELECT id FROM users WHERE username = 'admin'").first();
+      // Also re-synced on every request when the secret no longer matches the
+      // stored hash, so rotating ADMIN_PASSWORD actually takes effect instead
+      // of being silently ignored once the admin row already exists.
+      if (env.ADMIN_PASSWORD && !adminPasswordSynced) {
+        const adminUser = await env.DB.prepare("SELECT password_hash FROM users WHERE username = 'admin'").first();
         if (!adminUser) {
           const adminHash = await hashPassword(env.ADMIN_PASSWORD);
           await env.DB.prepare(
@@ -1090,7 +1200,16 @@ export default {
           )
             .bind(crypto.randomUUID(), adminHash)
             .run();
+        } else {
+          const matches = await verifyPassword(env.ADMIN_PASSWORD, adminUser.password_hash);
+          if (!matches) {
+            const adminHash = await hashPassword(env.ADMIN_PASSWORD);
+            await env.DB.prepare("UPDATE users SET password_hash = ? WHERE username = 'admin'")
+              .bind(adminHash)
+              .run();
+          }
         }
+        adminPasswordSynced = true;
       }
     } catch (dbErr) {
       console.error("D1 auto-seeding check failed:", dbErr);

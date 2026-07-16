@@ -229,6 +229,7 @@ As a development prototype, several security protocols have been intentionally s
 
 | Vulnerability Type | Description & Dev Implementation | Staging/Production Remedy |
 | :--- | :--- | :--- |
+| **Primary Resource Double-Allocation (SL-1 Critical)** | ✅ Fixed: the winning (primary) resource now passes the same occupancy/preemption check as its dependencies before being locked. An occupied resource can only be taken by a strictly higher-urgency request (with Gemini mediation in the near-tie band); the displaced request is released to `PREEMPTED` and its resources freed, preserving the at-most-one-owner invariant. | — |
 | **Plaintext Local Secrets** | Local Gemini API keys are stored in plaintext in the `.dev.vars` file in the project root. | Transition to secret binding variables managed in encrypted environments (e.g. `wrangler secret put`). |
 | **Weak Session Token Signing** | ✅ Fixed: there is no fallback secret. The Worker fails closed (HTTP 500) unless `env.SECRET` is configured. | Set a random, unique key via `wrangler secret put SECRET`. |
 | **Login Brute Force** | ✅ Fixed: `/api/auth/login` locks a client IP for 15 min after 5 failures in a rolling 15-min window (HTTP 429 + `Retry-After`); failed and blocked attempts are now audited. | — |
@@ -245,7 +246,7 @@ As a development prototype, several security protocols have been intentionally s
 | **Audit Log Tampering** | ✅ Fixed: `/api/reset` no longer deletes the audit log; the trail is append-only and the reset itself is recorded. | — |
 | **Missing API Security Headers** | ✅ Fixed: API JSON responses send `X-Content-Type-Options: nosniff`, `Strict-Transport-Security`, and `Cache-Control: no-store` (static assets already carried CSP + framing headers). | — |
 | **Verbose Error Leakage** | ✅ Fixed: endpoints return generic error messages; internal details are logged server-side only. | — |
-| **Lack of CSRF Protection** | The application does not use Anti-CSRF tokens for state-modifying requests. `SameSite=Lax` cookies mitigate most cases. | Add an `Origin` allowlist check on state-changing POSTs as defense-in-depth. |
+| **Lack of CSRF Protection** | ✅ Fixed: state-changing POSTs are rejected (403) when they carry a cross-origin `Origin` header; same-origin and non-browser requests pass, backed by `SameSite=Lax` cookies. | — |
 | **Logout via GET** | ✅ Fixed: `/api/auth/logout` is now POST-only (state-changing + audited). | — |
-| **Destructive Schema-Drift Handling** | The Durable Object `DROP`s all tables when it detects a missing column, destroying operational data. | Replace with additive `ALTER TABLE` migrations. |
+| **Destructive Schema-Drift Handling** | ✅ Fixed: the Durable Object now migrates additively with `ALTER TABLE ADD COLUMN` instead of dropping tables, so schema drift no longer erases live allocation data. | — |
 | **Read-All Database Explorer** | The UI contains a raw DB Explorer showing all tables. | Limit access to the Explorer to super-administrators, and sanitize sensitive user tables before outputting. |
