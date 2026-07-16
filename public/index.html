@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title>PS-004: Metamorphic Synthesis - Emergency Reallocation</title>
+  <title>Emergency Resource Reallocation Network</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
   <script id="tailwind-config">
@@ -132,7 +132,7 @@
         -12px -12px 24px #ffffff,
         inset 4px 4px 8px rgba(255,255,255,0.9),
         inset -4px -4px 8px rgba(0,0,0,0.02);
-      transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+      transition: box-shadow 0.3s ease, border 0.3s ease, transform 0.2s ease;
     }
 
     .clay-node-active {
@@ -155,7 +155,6 @@
     }
 
     .blob { border-radius: 45% 55% 65% 35% / 40% 50% 60% 50%; }
-    .blob-alt { border-radius: 55% 45% 35% 65% / 60% 35% 75% 40%; }
 
     .floating { animation: float 8s ease-in-out infinite; }
     @keyframes float {
@@ -164,9 +163,11 @@
       66% { transform: translate(-3px, 5px) rotate(-0.5deg); }
     }
 
-    .custom-scrollbar::-webkit-scrollbar { width: 4px; }
-    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: #e5ddd8; border-radius: 10px; }
+    /* Custom scrollbar matching styling tokens */
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f8f5f2; border-radius: 10px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #dcd9d9; border-radius: 10px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #b05e41; }
 
     .liquid-string {
       fill: none;
@@ -195,94 +196,89 @@
   <!-- Header -->
   <header class="w-full top-0 sticky z-40 bg-[#faf7f5]/80 backdrop-blur-md flex justify-between items-center px-lg py-sm border-b border-[#e5ddd8]/50">
     <div class="flex items-center gap-md">
-      <h1 class="text-headline-md font-bold text-[#4a3a35] tracking-tight">PS-004: Metamorphic Synthesis</h1>
+      <h1 class="text-headline-md font-bold text-[#4a3a35] tracking-tight">Emergency Resource Reallocation Network</h1>
       <div class="flex items-center gap-xs ml-lg">
         <span class="relative flex h-2 w-2">
           <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#b05e41] opacity-40"></span>
           <span class="relative inline-flex rounded-full h-2 w-2 bg-[#b05e41]"></span>
         </span>
-        <span class="font-data-sm text-data-sm text-[#8c6c5a]">Tactile Sync - D1 & DO</span>
+        <span class="font-data-sm text-data-sm text-[#8c6c5a]">Local Node Connectivity: ACTIVE</span>
       </div>
+      <!-- Database Explorer Button -->
+      <button class="px-md py-1.5 bg-[#f1edec] hover:bg-[#e5ddd8] text-[#8c6c5a] hover:text-[#4a3a35] font-label-caps text-[10px] rounded-full transition-all border border-[#e5ddd8] shadow-sm ml-lg flex items-center gap-xs" id="btnDbExplorer" onclick="toggleDbExplorer()">
+        <span class="material-symbols-outlined text-[14px]">database</span>DB Explorer
+      </button>
     </div>
     <div class="flex items-center gap-md">
       <div class="flex bg-[#f1edec] p-1 rounded-full clay-inset" id="roleSelector">
-        <button class="px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] rounded-full transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none" id="adminBtn" onclick="trySetRole('admin')">ORCHESTRATOR</button>
-        <button class="px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none" id="viewerBtn" onclick="trySetRole('viewer')">OBSERVER</button>
-      </div>
-      <div class="flex items-center gap-sm">
-        <span class="material-symbols-outlined text-[#8c6c5a] cursor-pointer hover:bg-[#f1edec] p-2 rounded-full transition-colors" onclick="alert('System operational. D1 database connected. Durable Object negotiation pool healthy.')">hub</span>
-        <div class="w-8 h-8 rounded-full overflow-hidden border-2 border-white shadow-sm ring-1 ring-[#e5ddd8]">
-          <span class="material-symbols-outlined text-[#8c6c5a] text-center w-full h-full flex items-center justify-center bg-[#f1edec]">account_circle</span>
-        </div>
+        <button class="px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] rounded-full transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none" id="adminBtn" onclick="trySetRole('admin')">Orchestrator Mode (Admin)</button>
+        <button class="px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none" id="viewerBtn" onclick="trySetRole('viewer')">Observer Mode (Read-Only)</button>
       </div>
     </div>
   </header>
 
   <main class="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
-    <!-- Left Column: Clay Network -->
-    <section class="w-full lg:w-3/5 min-h-[650px] lg:min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-[#e5ddd8]/50 relative bg-[#faf7f5]">
+    <!-- Left Column: Resource Network Visualization -->
+    <section class="w-full lg:w-3/5 min-h-[600px] lg:min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-[#e5ddd8]/50 relative bg-[#faf7f5]">
+      
+      <!-- Scenario Console -->
+      <div class="absolute left-md top-md z-30 flex items-center gap-sm bg-[#faf7f5]/90 backdrop-blur-md px-md py-2 rounded-full border border-[#e5ddd8] shadow-sm">
+        <span class="material-symbols-outlined text-[#8c6c5a] text-sm">settings_suggest</span>
+        <span class="font-label-caps text-[#8c6c5a] text-[10px] font-bold">SCENARIO:</span>
+        <select id="scenarioSelect" onchange="changeScenario()" class="bg-transparent border-none p-0 text-body-md text-[#4a3a35] font-semibold text-xs focus:ring-0 outline-none cursor-pointer">
+          <option value="Standard Operations">Standard Operations</option>
+          <option value="Mass Casualty - Traffic Gridlock">Mass Casualty - Traffic Gridlock</option>
+          <option value="Winter Blizzard - Power Outage">Winter Blizzard - Power Outage</option>
+          <option value="Epidemic Outbreak - Staff Shortage">Epidemic Outbreak - Staff Shortage</option>
+        </select>
+      </div>
+
+      <!-- Main Visual Network Canvas -->
       <div class="flex-1 relative overflow-hidden" id="networkContainer">
         <!-- SVG Connections Layer -->
         <svg class="absolute inset-0 w-full h-full pointer-events-none" id="networkSvg">
           <!-- Dynamically generated paths go here -->
         </svg>
 
-        <!-- Central Node: The Source -->
+        <!-- Central Node: The Source (Shrunk to w-40 h-40 to prevent overlaps) -->
         <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 floating" id="coreNodeContainer">
-          <div class="clay-node blob w-60 h-60 flex flex-col items-center justify-center p-md text-center" id="coreNode">
-            <span class="material-symbols-outlined text-[#b05e41] text-[40px] mb-sm" id="coreIcon">grain</span>
-            <span class="font-label-caps text-label-caps text-[#8c6c5a]" id="coreLabel">CORE MASS</span>
-            <p class="font-headline-md text-[#4a3a35] font-bold" id="coreTitle">System Idle</p>
-            <span class="font-data-sm text-[#b05e41] mt-1" id="coreStatus">Awaiting Trigger</span>
+          <div class="clay-node blob w-40 h-40 flex flex-col items-center justify-center p-sm text-center" id="coreNode">
+            <span class="material-symbols-outlined text-[#b05e41] text-[30px] mb-xs" id="coreIcon">grain</span>
+            <span class="font-label-caps text-[9px] text-[#8c6c5a]" id="coreLabel">EMERGENCY HUB</span>
+            <p class="font-body-md text-[#4a3a35] font-bold text-sm leading-snug" id="coreTitle">System Idle</p>
+            <span class="font-data-sm text-[9px] text-[#b05e41] mt-0.5" id="coreStatus">Awaiting Trigger</span>
           </div>
         </div>
 
-        <!-- Perimeter Nodes -->
-        <!-- ICU-02 -->
-        <div class="absolute left-[10%] top-[10%] z-20" id="node-ICU-02">
-          <div class="clay-node blob-alt w-36 h-36 flex flex-col items-center justify-center p-sm text-center">
-            <span class="material-symbols-outlined text-[#8c6c5a] text-[20px] mb-1">local_hospital</span>
-            <p class="font-body-md font-bold text-[#4a3a35]">ICU-02</p>
-            <span class="font-label-caps text-[#b05e41] text-[10px]" id="status-ICU-02">OPTIMUM</span>
-          </div>
-        </div>
-
-        <!-- ICU-01 -->
-        <div class="absolute right-[12%] top-[12%] z-20" id="node-ICU-01">
-          <div class="clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center">
-            <span class="material-symbols-outlined text-[#8c6c5a] text-[18px] mb-1">hotel</span>
-            <p class="font-body-md font-bold text-[#8c6c5a]">ICU-01</p>
-            <span class="font-label-caps text-[#a67c52] text-[10px]" id="status-ICU-01">RESERVED</span>
-          </div>
-        </div>
-
-        <!-- Vent-03 -->
-        <div class="absolute right-[15%] bottom-[20%] z-20" id="node-Vent-03">
-          <div class="clay-node blob-alt w-32 h-32 flex flex-col items-center justify-center p-sm text-center">
-            <span class="material-symbols-outlined text-[#8c6c5a] text-[18px] mb-1">airwave</span>
-            <p class="font-body-md font-bold text-[#4a3a35]">Vent-03</p>
-            <span class="font-label-caps text-[#8c6c5a] text-[10px]" id="status-Vent-03">STANDBY</span>
-          </div>
-        </div>
-
-        <!-- Staff-A -->
-        <div class="absolute left-[30%] bottom-[10%] z-20" id="node-Staff-A">
-          <div class="clay-node blob w-28 h-28 flex flex-col items-center justify-center p-sm text-center">
-            <span class="material-symbols-outlined text-[#8c6c5a] text-[16px] mb-1">medical_services</span>
-            <p class="font-body-md font-bold text-[#8c6c5a] text-[12px]">Staff-A</p>
-            <span class="font-label-caps text-[#8c6c5a] text-[9px]" id="status-Staff-A">STANDBY</span>
-          </div>
-        </div>
+        <!-- Dynamic resource nodes will be injected here by Javascript -->
 
         <!-- Live Score Labels overlay during negotiation -->
         <div id="scoreOverlays" class="absolute inset-0 pointer-events-none z-30"></div>
+
+        <!-- Ethics Mediation Overlay -->
+        <div id="mediationOverlay" class="absolute inset-x-md top-14 bg-[#fdfaf8]/95 border border-amber-500/30 backdrop-blur-md rounded-2xl p-md shadow-lg hidden z-30 flex items-center gap-md transition-all duration-300">
+          <span class="material-symbols-outlined text-amber-600 text-3xl animate-pulse">balance</span>
+          <div>
+            <h4 class="font-bold text-amber-800 text-sm">AI Clinical Ethics & Triage Board (Gemini)</h4>
+            <p id="mediationText" class="text-xs text-[#8c6c5a] leading-tight">Mediation board is evaluating resource conflict...</p>
+          </div>
+        </div>
+
+        <!-- Preemption / Downstream Impact Overlay -->
+        <div id="preemptionOverlay" class="absolute inset-x-md bottom-14 bg-[#fdfaf8]/95 border border-[#b05e41]/30 backdrop-blur-md rounded-2xl p-md shadow-lg hidden z-30 flex items-center gap-md transition-all duration-300">
+          <span class="material-symbols-outlined text-[#b05e41] text-3xl animate-bounce">warning</span>
+          <div>
+            <h4 class="font-bold text-[#b05e41] text-sm">Clinical Resource Preemption Active</h4>
+            <p id="preemptionText" class="text-xs text-[#8c6c5a] leading-tight">A lower urgency request has been preempted and returned to the queue.</p>
+          </div>
+        </div>
       </div>
 
       <!-- Activity Feed / Audit logs -->
-      <div class="h-60 bg-[#faf7f5] border-t border-[#e5ddd8]/50 flex flex-col p-lg custom-scrollbar overflow-y-auto">
+      <div class="h-44 bg-[#faf7f5] border-t border-[#e5ddd8]/50 flex flex-col p-lg custom-scrollbar overflow-y-auto">
         <div class="flex items-center gap-sm mb-md text-[#8c6c5a]">
           <span class="material-symbols-outlined text-[18px]">waves</span>
-          <span class="font-label-caps">SIGNAL HARMONY & AUDIT LOG</span>
+          <span class="font-label-caps">SYSTEM AUDIT LOG</span>
         </div>
         <div class="space-y-4 relative ml-2 pl-6 border-l border-[#e5ddd8]/50" id="activityFeed">
           <!-- Logs will render here -->
@@ -290,26 +286,62 @@
       </div>
 
       <!-- Controls -->
-      <div class="p-lg border-t border-[#e5ddd8]/50 flex gap-md">
+      <div class="p-lg border-t border-[#e5ddd8]/50 flex gap-md bg-[#faf7f5] items-center">
         <button class="px-lg py-3 bg-[#b05e41] text-white rounded-full font-label-caps text-label-caps flex items-center gap-sm hover:bg-[#8c4b34] transition-all shadow-md hover:shadow-lg focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 focus-visible:ring-offset-2 outline-none" id="btnNegotiate" onclick="showNegotiateModal()">
           <span class="material-symbols-outlined text-[18px] text-white">add_circle</span>
-          NEW SYNTHESIS
+          ADD EMERGENCY
+        </button>
+        <button class="px-lg py-3 bg-[#a67c52] text-white rounded-full font-label-caps text-label-caps flex items-center gap-sm hover:bg-[#82613f] transition-all shadow-md hover:shadow-lg focus-visible:ring-2 focus-visible:ring-[#a67c52]/50 focus-visible:ring-offset-2 outline-none" id="btnCreateResource" onclick="showCreateResourceModal()">
+          <span class="material-symbols-outlined text-[18px] text-white">add</span>
+          CREATE AGENT
         </button>
         <button class="clay-inset px-lg py-3 text-[#8c6c5a] rounded-full font-label-caps text-label-caps flex items-center gap-sm hover:text-[#4a3a35] transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/30 outline-none" id="btnReset" onclick="triggerReset()">
           <span class="material-symbols-outlined text-[18px]">restart_alt</span>
-          RESET FLOW
+          RESET SCENARIO
         </button>
       </div>
     </section>
 
-    <!-- Right Column: Decision Details -->
+    <!-- Right Column: Request Queue & Decision Details -->
     <section class="w-full lg:w-2/5 flex flex-col p-xl gap-xl bg-[#fdf1ed]/20 overflow-y-auto custom-scrollbar">
+      
+      <!-- Request Queue Board -->
+      <div class="clay-card p-xl bg-gradient-to-br from-[#fdfaf8] to-[#fdf1ed]/10 flex flex-col gap-md">
+        <div class="flex justify-between items-center border-b border-[#e5ddd8]/40 pb-2">
+          <div class="flex items-center gap-xs">
+            <span class="material-symbols-outlined text-[#b05e41] text-[20px]">queue</span>
+            <span class="font-label-caps text-[#8c6c5a]">EMERGENCY REQUESTS QUEUE</span>
+          </div>
+          <span class="text-[9px] font-bold bg-[#b05e41]/10 text-[#b05e41] px-2 py-0.5 rounded-full" id="queueCount">0 PENDING</span>
+        </div>
+        <div class="divide-y divide-[#e5ddd8]/30 overflow-y-auto max-h-[180px] custom-scrollbar space-y-2 pr-1" id="queueContainer">
+          <!-- Pending, preempted, and locked requests populate here -->
+          <div class="p-lg text-center text-label-caps text-[#8c6c5a] italic text-xs">Queue empty. Add emergency request.</div>
+        </div>
+      </div>
+
+      <!-- Portfolio Inspector (Visible when a group agent is clicked) -->
+      <div class="clay-card p-xl flex flex-col hidden" id="portfolioInspector">
+        <div class="flex justify-between items-start mb-lg border-b border-[#e5ddd8]/40 pb-2">
+          <div class="flex flex-col">
+            <span class="font-label-caps text-[#8c6c5a] mb-1 uppercase tracking-widest" id="portfolioAgentType">Staff Portfolio</span>
+            <h2 class="font-headline-md text-[#4a3a35] text-lg font-bold" id="portfolioAgentName">Staff Agent</h2>
+          </div>
+          <button class="w-8 h-8 rounded-full bg-[#f1edec] hover:bg-[#e5ddd8] flex items-center justify-center text-[#8c6c5a] transition-all" onclick="closePortfolioInspector()">
+            <span class="material-symbols-outlined text-[18px]">close</span>
+          </button>
+        </div>
+        <div class="divide-y divide-[#e5ddd8]/30 overflow-y-auto max-h-[220px] custom-scrollbar pr-1" id="portfolioList">
+          <!-- List of internal resources and their status -->
+        </div>
+      </div>
+
       <!-- Decision Inspector -->
-      <div class="clay-card p-xl" id="decisionInspector">
+      <div class="clay-card p-xl flex flex-col" id="decisionInspector">
         <div class="flex justify-between items-start mb-lg">
           <div class="flex flex-col">
-            <span class="font-label-caps text-[#8c6c5a] mb-1 uppercase tracking-widest">Synthesis Core</span>
-            <h2 class="font-headline-md text-[#4a3a35]" id="inspectorReqId">No Active Request</h2>
+            <span class="font-label-caps text-[#8c6c5a] mb-1 uppercase tracking-widest">Emergency Request Details</span>
+            <h2 class="font-headline-md text-[#4a3a35] text-lg font-bold" id="inspectorReqId">No Active Request</h2>
           </div>
           <div class="clay-inset px-md py-1 text-[#b05e41] font-data-sm text-[11px] font-bold" id="inspectorStatus">
             IDLE
@@ -318,7 +350,7 @@
         <div class="space-y-lg mb-xl">
           <div class="space-y-3">
             <div class="flex justify-between text-data-sm text-[#8c6c5a]">
-              <span>URGENCY</span>
+              <span>URGENCY SCORE</span>
               <span class="font-bold text-[#b05e41]" id="inspectorUrgencyText">0%</span>
             </div>
             <div class="w-full clay-inset h-3 p-0.5 overflow-hidden">
@@ -327,42 +359,74 @@
           </div>
           <div class="space-y-3">
             <div class="flex justify-between text-data-sm text-[#8c6c5a]">
-              <span>AVAILABILITY</span>
-              <span class="font-bold text-[#a67c52]" id="inspectorAvailText">0%</span>
+              <span>ALLOCATION ROUNDS</span>
+              <span class="font-bold text-[#a67c52]" id="inspectorRoundsText">0 Rounds</span>
             </div>
             <div class="w-full clay-inset h-3 p-0.5 overflow-hidden">
-              <div class="h-full w-0 rounded-full bg-[#a67c52]/30 transition-all duration-500" id="inspectorAvailBar"></div>
+              <div class="h-full w-0 rounded-full bg-[#a67c52]/30 transition-all duration-500" id="inspectorRoundsBar"></div>
             </div>
           </div>
         </div>
         <div class="p-lg clay-inset flex items-center justify-between border border-[#b05e41]/10">
-          <span class="font-label-caps text-[#8c6c5a]">OPTIMAL SCORE</span>
-          <span class="font-data-lg text-[#b05e41]" id="inspectorScore">0.000</span>
+          <span class="font-label-caps text-[#8c6c5a]">ALLOCATED HOST</span>
+          <span class="font-bold text-[#b05e41]" id="inspectorWinner">None</span>
         </div>
       </div>
 
       <!-- Narrative Explanation -->
-      <div class="clay-card p-xl bg-gradient-to-br from-[#fdfaf8] to-[#fef1ed]">
+      <div class="clay-card p-xl bg-gradient-to-br from-[#fdfaf8] to-[#fef1ed]" id="narrativeInspector">
         <div class="flex items-center gap-sm mb-md text-[#a67c52]">
           <span class="material-symbols-outlined text-[20px]">bubble_chart</span>
-          <span class="font-label-caps">Morphic Insight</span>
+          <span class="font-label-caps">AI Decision Justification</span>
         </div>
-        <p class="font-body-md text-[#4a3a35] leading-relaxed italic" id="inspectorExplanation">
+        <p class="font-body-md text-[#4a3a35] leading-relaxed italic text-xs" id="inspectorExplanation">
           "Awaiting decision sequence parameters..."
         </p>
       </div>
 
-      <!-- Comparison Matrix -->
-      <div class="flex-1 clay-card overflow-hidden flex flex-col">
-        <div class="p-md px-lg flex justify-between items-center border-b border-[#e5ddd8]/50">
-          <span class="font-label-caps text-[#8c6c5a]">CANDIDATE NODES MATRIX</span>
+      <!-- Comparison Matrix (Refined scrollbar styling) -->
+      <div class="flex-1 clay-card overflow-hidden flex flex-col min-h-[220px]">
+        <div class="p-md px-lg flex justify-between items-center border-b border-[#e5ddd8]/50 bg-[#fdfaf8]">
+          <span class="font-label-caps text-[#8c6c5a]">Candidate Resource Bids & Scores</span>
         </div>
         <div class="divide-y divide-[#e5ddd8]/30 overflow-y-auto flex-1 custom-scrollbar" id="matrixContainer">
-          <div class="p-lg text-center text-label-caps text-[#8c6c5a] italic">No active candidates</div>
+          <div class="p-lg text-center text-label-caps text-[#8c6c5a] italic text-xs">No active candidates</div>
         </div>
       </div>
     </section>
   </main>
+
+  <!-- Database Explorer Modal -->
+  <div id="dbExplorerModal" class="fixed inset-0 z-50 bg-[#4a3a35]/20 backdrop-blur-sm hidden opacity-0 transition-all duration-300 flex items-center justify-center">
+    <div class="clay-card w-[90%] h-[85%] p-xl flex flex-col relative transform scale-95 transition-transform duration-300">
+      <div class="flex justify-between items-center border-b border-[#e5ddd8]/50 pb-md mb-md">
+        <div>
+          <h3 class="text-headline-md font-bold text-[#4a3a35]">SQLite Database Explorer</h3>
+          <p class="text-xs text-[#8c6c5a]">Live visibility and audit logs inside the Durable Object coordinator database tables.</p>
+        </div>
+        <button class="w-10 h-10 rounded-full bg-[#f1edec] hover:bg-[#e5ddd8] flex items-center justify-center text-[#8c6c5a] hover:text-[#4a3a35] transition-all" onclick="closeDbExplorer()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      
+      <!-- Table Tabs -->
+      <div class="flex gap-sm mb-md overflow-x-auto pb-2 custom-scrollbar">
+        <button class="px-md py-2 font-label-caps text-xs bg-[#b05e41] text-white rounded-lg shadow-sm" id="tab-resources" onclick="switchDbTab('resources')">resources</button>
+        <button class="px-md py-2 font-label-caps text-xs bg-[#f1edec] text-[#8c6c5a] rounded-lg hover:bg-[#e5ddd8]" id="tab-requests" onclick="switchDbTab('requests')">requests</button>
+        <button class="px-md py-2 font-label-caps text-xs bg-[#f1edec] text-[#8c6c5a] rounded-lg hover:bg-[#e5ddd8]" id="tab-bids" onclick="switchDbTab('bids')">bids</button>
+        <button class="px-md py-2 font-label-caps text-xs bg-[#f1edec] text-[#8c6c5a] rounded-lg hover:bg-[#e5ddd8]" id="tab-decisions" onclick="switchDbTab('decisions')">decisions</button>
+        <button class="px-md py-2 font-label-caps text-xs bg-[#f1edec] text-[#8c6c5a] rounded-lg hover:bg-[#e5ddd8]" id="tab-negotiation_rounds" onclick="switchDbTab('negotiation_rounds')">negotiation_rounds</button>
+        <button class="px-md py-2 font-label-caps text-xs bg-[#f1edec] text-[#8c6c5a] rounded-lg hover:bg-[#e5ddd8]" id="tab-environment" onclick="switchDbTab('environment')">environment</button>
+      </div>
+
+      <!-- Table View Container -->
+      <div class="flex-1 overflow-auto border border-[#e5ddd8]/50 rounded-2xl bg-[#f8f5f2] p-md custom-scrollbar">
+        <table class="w-full text-left border-collapse text-xs text-[#4a3a35]" id="explorerTable">
+          <!-- Table columns and rows dynamically rendered -->
+        </table>
+      </div>
+    </div>
+  </div>
 
   <!-- Login Modal -->
   <div id="loginModal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#4a3a35]/20 backdrop-blur-sm hidden opacity-0 transition-all duration-300">
@@ -392,31 +456,92 @@
   <!-- New Synthesis Modal -->
   <div id="synthesisModal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#4a3a35]/20 backdrop-blur-sm hidden opacity-0 transition-all duration-300">
     <div class="clay-card w-[420px] p-xl flex flex-col relative transform scale-95 transition-transform duration-300">
-      <h3 class="text-headline-md font-bold text-[#4a3a35] mb-sm">Trigger Synthesis</h3>
-      <p class="font-body-md text-[#8c6c5a] mb-lg">Define parameters to broadcast urgent reallocation requests.</p>
+      <h3 class="text-headline-md font-bold text-[#4a3a35] mb-sm">Stage New Emergency</h3>
+      <p class="font-body-md text-[#8c6c5a] mb-lg">Define parameters to stage or allocate emergency resource needs.</p>
       
       <div class="space-y-md mb-xl">
         <div class="space-y-xs">
-          <label for="synthType" class="font-label-caps text-[#8c6c5a] text-[10px]">RESOURCE CLUSTER TYPE</label>
+          <label for="synthType" class="font-label-caps text-[#8c6c5a] text-[10px]">EMERGENCY REALLOCATION TYPE</label>
           <select id="synthType" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
-            <option value="Trauma">Trauma Cluster (Needs Bed + Staff)</option>
-            <option value="ICU Bed">ICU Bed (Supportive Bed Only)</option>
-            <option value="Ventilator">Ventilator (Ventilator Node)</option>
+            <option value="Trauma">Trauma Cluster (Needs OR, Surgeon, Anesthesiologist, Ventilator)</option>
+            <option value="Operating Room">Operating Room (Needs Room, Surgeon, Anesthesiologist)</option>
+            <option value="ICU Bed">ICU Bed (Needs Bed, Nurse)</option>
+            <option value="Ventilator">Ventilator (Equipment Node)</option>
             <option value="Staff">Medical Personnel</option>
+            <option value="ER Bay">ER Trauma Bay (Needs ER Bay, ER Doctor)</option>
           </select>
         </div>
         <div class="space-y-xs">
           <div class="flex justify-between">
-            <label for="synthUrgency" class="font-label-caps text-[#8c6c5a] text-[10px]">URGENCY COEFFICIENT</label>
+            <label for="synthUrgency" class="font-label-caps text-[#8c6c5a] text-[10px]">URGENCY VALUE</label>
             <span class="font-data-sm text-[#b05e41]" id="synthUrgencyVal">90%</span>
           </div>
           <input type="range" id="synthUrgency" min="10" max="100" value="90" oninput="document.getElementById('synthUrgencyVal').innerText = this.value + '%'" class="w-full h-2 bg-[#f1edec] rounded-lg appearance-none cursor-pointer accent-[#b05e41] focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none">
         </div>
       </div>
 
-      <div class="flex gap-md">
-        <button class="clay-inset px-lg py-3 flex-1 text-[#8c6c5a] font-label-caps text-label-caps hover:text-[#4a3a35] transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-full" onclick="closeNegotiateModal()">CANCEL</button>
-        <button class="clay-node px-lg py-3 flex-1 text-[#b05e41] font-label-caps text-label-caps hover:text-[#8c4b34] transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-full" onclick="triggerNegotiate()">BROADCAST</button>
+      <div class="flex gap-sm">
+        <button class="clay-inset px-md py-3 flex-1 text-[#8c6c5a] font-label-caps text-label-caps hover:text-[#4a3a35] transition-all outline-none rounded-full" onclick="closeNegotiateModal()">CANCEL</button>
+        <button class="clay-node px-md py-3 flex-1 text-[#a67c52] font-label-caps text-label-caps hover:text-[#4a3a35] transition-all outline-none rounded-full" onclick="addRequest(true)">ADD PENDING</button>
+        <button class="clay-node px-md py-3 flex-1 text-white bg-[#b05e41] font-label-caps text-label-caps hover:bg-[#8c4b34] transition-all outline-none rounded-full shadow-md" onclick="addRequest(false)">ALLOCATE NOW</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Resource Modal -->
+  <div id="resourceModal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#4a3a35]/20 backdrop-blur-sm hidden opacity-0 transition-all duration-300">
+    <div class="clay-card w-[450px] p-xl flex flex-col relative transform scale-95 transition-transform duration-300">
+      <h3 class="text-headline-md font-bold text-[#4a3a35] mb-sm">Register Resource Agent</h3>
+      <p class="font-body-md text-[#8c6c5a] mb-lg">Provision a new autonomous resource node in the hospital network.</p>
+      
+      <div class="space-y-md mb-xl overflow-y-auto max-h-[350px] pr-1 custom-scrollbar">
+        <div class="space-y-xs">
+          <label for="resId" class="font-label-caps text-[#8c6c5a] text-[10px]">RESOURCE AGENT ID</label>
+          <input type="text" id="resId" placeholder="e.g. OR-03 or ICU-04" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
+        </div>
+        <div class="space-y-xs">
+          <label for="resType" class="font-label-caps text-[#8c6c5a] text-[10px]">RESOURCE TYPE</label>
+          <select id="resType" onchange="updateSubtypeOptions()" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
+            <option value="Operating Room">Operating Room</option>
+            <option value="ICU Bed">ICU Bed</option>
+            <option value="Staff">Medical Staff</option>
+            <option value="Equipment">Equipment</option>
+            <option value="Emergency Facility">Emergency Facility</option>
+          </select>
+        </div>
+        <div class="space-y-xs">
+          <label for="resSubtype" class="font-label-caps text-[#8c6c5a] text-[10px]">RESOURCE ROLE / SUBTYPE</label>
+          <select id="resSubtype" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
+            <!-- Dynamically populated -->
+          </select>
+        </div>
+        <div class="space-y-xs">
+          <label for="resName" class="font-label-caps text-[#8c6c5a] text-[10px]">DISPLAY NAME</label>
+          <input type="text" id="resName" placeholder="e.g. Surgical Suite 3" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
+        </div>
+        <div class="space-y-xs">
+          <label for="resLocation" class="font-label-caps text-[#8c6c5a] text-[10px]">LOCATION / LOCATION KEY</label>
+          <input type="text" id="resLocation" placeholder="e.g. Floor 2 or Wing D" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
+        </div>
+        <div class="space-y-xs">
+          <label for="resStatus" class="font-label-caps text-[#8c6c5a] text-[10px]">INITIAL OPERATIONAL STATUS</label>
+          <select id="resStatus" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
+            <option value="STANDBY">STANDBY</option>
+            <option value="AVAILABLE">AVAILABLE</option>
+            <option value="RESERVED">RESERVED</option>
+          </select>
+        </div>
+        <div class="space-y-xs">
+          <label class="font-label-caps text-[#8c6c5a] text-[10px] block">DEPENDENCIES (SELECT REQUISITE ROLES)</label>
+          <div class="clay-inset p-md space-y-2 text-xs" id="resDepsContainer">
+            <!-- Checkboxes generated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <div class="flex gap-md mt-md">
+        <button class="clay-inset px-lg py-3 flex-1 text-[#8c6c5a] font-label-caps text-label-caps hover:text-[#4a3a35] transition-all outline-none rounded-full" onclick="closeCreateResourceModal()">CANCEL</button>
+        <button class="clay-node px-lg py-3 flex-1 text-[#b05e41] font-label-caps text-label-caps hover:text-[#8c4b34] transition-all outline-none rounded-full" onclick="submitCreateResource()">REGISTER</button>
       </div>
     </div>
   </div>
@@ -425,14 +550,50 @@
     let currentRole = "viewer"; // Default Observer
     let systemState = null;
     let selectedDecisionId = null;
+    let selectedGroupAgentId = null;
     let isNegotiating = false;
+    let currentDbTab = 'resources';
+    
+    // Store drag coordinates persistently
+    let nodePositions = {};
+
+    // Static definition of 5 Group Agents
+    const groupAgents = [
+      { id: "group_or", type: "Operating Room", name: "Operating Room Agent", icon: "door_front", color: "text-emerald-600" },
+      { id: "group_icu", type: "ICU Bed", name: "ICU Bed Agent", icon: "hotel", color: "text-blue-600" },
+      { id: "group_staff", type: "Staff", name: "Staff Agent", icon: "medical_services", color: "text-purple-600" },
+      { id: "group_equipment", type: "Equipment", name: "Equipment Agent", icon: "airwave", color: "text-amber-600" },
+      { id: "group_er", type: "Emergency Facility", name: "ER Facility Agent", icon: "domain", color: "text-indigo-600" }
+    ];
+
+    // Subtype mapping for dynamic option population
+    const subtypeMapping = {
+      "Operating Room": ["OR"],
+      "ICU Bed": ["Bed"],
+      "Staff": ["Nurse", "Surgeon", "Anesthesiologist", "ER Doctor"],
+      "Equipment": ["Ventilator"],
+      "Emergency Facility": ["ER Bay"]
+    };
+
+    function getGroupAgentIdForType(type) {
+      if (type === "Operating Room") return "group_or";
+      if (type === "ICU Bed") return "group_icu";
+      if (type === "Staff") return "group_staff";
+      if (type === "Equipment") return "group_equipment";
+      if (type === "Emergency Facility") return "group_er";
+      return null;
+    }
 
     // Run setup on load
     window.addEventListener("load", () => {
       fetchUser();
       pollState();
       setInterval(pollState, 1500);
-      window.addEventListener("resize", drawConnections);
+      window.addEventListener("resize", () => {
+        nodePositions = {}; // Clear drag positions on screen resize to snap to clean circle
+        if (!isNegotiating) drawDynamicLayout();
+      });
+      updateSubtypeOptions();
     });
 
     // Fetch active session role
@@ -451,26 +612,32 @@
       currentRole = role;
       const adminBtn = document.getElementById('adminBtn');
       const viewerBtn = document.getElementById('viewerBtn');
-      const controlBtns = [document.getElementById('btnNegotiate'), document.getElementById('btnReset')];
+      const controlBtns = [
+        document.getElementById('btnNegotiate'),
+        document.getElementById('btnCreateResource'),
+        document.getElementById('btnReset'),
+        document.getElementById('scenarioSelect')
+      ];
 
       if (role === 'admin') {
         viewerBtn.className = "px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] hover:text-[#4a3a35] rounded-full transition-all";
         adminBtn.className = "px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm";
         controlBtns.forEach(btn => {
           btn.classList.remove('opacity-40', 'pointer-events-none');
+          btn.disabled = false;
         });
       } else {
         adminBtn.className = "px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] hover:text-[#4a3a35] rounded-full transition-all";
         viewerBtn.className = "px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm";
         controlBtns.forEach(btn => {
           btn.classList.add('opacity-40', 'pointer-events-none');
+          btn.disabled = true;
         });
       }
     }
 
     async function trySetRole(role) {
       if (role === 'viewer') {
-        // Logout on server
         await fetch("/api/auth/logout");
         setRoleUI("viewer");
       } else {
@@ -538,9 +705,221 @@
       setTimeout(() => modal.classList.add("hidden"), 300);
     }
 
+    function showCreateResourceModal() {
+      if (currentRole !== 'admin') return;
+      updateSubtypeOptions();
+      const modal = document.getElementById("resourceModal");
+      modal.classList.remove("hidden");
+      setTimeout(() => {
+        modal.classList.add("opacity-100");
+        modal.querySelector(".clay-card").classList.remove("scale-95");
+      }, 50);
+    }
+
+    function closeCreateResourceModal() {
+      const modal = document.getElementById("resourceModal");
+      modal.classList.remove("opacity-100");
+      modal.querySelector(".clay-card").classList.add("scale-95");
+      setTimeout(() => modal.classList.add("hidden"), 300);
+      document.getElementById("resId").value = "";
+      document.getElementById("resName").value = "";
+      document.getElementById("resLocation").value = "";
+    }
+
+    // SQLite Database Explorer Controls
+    function toggleDbExplorer() {
+      const modal = document.getElementById("dbExplorerModal");
+      modal.classList.remove("hidden");
+      setTimeout(() => {
+        modal.classList.add("opacity-100");
+        modal.querySelector(".clay-card").classList.remove("scale-95");
+      }, 50);
+      switchDbTab(currentDbTab);
+    }
+
+    function closeDbExplorer() {
+      const modal = document.getElementById("dbExplorerModal");
+      modal.classList.remove("opacity-100");
+      modal.querySelector(".clay-card").classList.add("scale-95");
+      setTimeout(() => modal.classList.add("hidden"), 300);
+    }
+
+    function switchDbTab(tabName) {
+      currentDbTab = tabName;
+      const tabs = ['resources', 'requests', 'bids', 'decisions', 'negotiation_rounds', 'environment'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        if (t === tabName) {
+          btn.className = "px-md py-2 font-label-caps text-xs bg-[#b05e41] text-white rounded-lg shadow-sm";
+        } else {
+          btn.className = "px-md py-2 font-label-caps text-xs bg-[#f1edec] text-[#8c6c5a] rounded-lg hover:bg-[#e5ddd8]";
+        }
+      });
+      if (systemState) {
+        renderExplorerTable(tabName);
+      }
+    }
+
+    function renderExplorerTable(tabName) {
+      const table = document.getElementById("explorerTable");
+      table.innerHTML = "";
+      let headers = [];
+      let rows = [];
+
+      if (tabName === 'resources') {
+        headers = ['ID', 'Type', 'Subtype', 'Name', 'Capacity', 'Status', 'Location', 'Dependencies', 'Allocated To'];
+        rows = systemState.resources.map(r => [r.id, r.type, r.subtype, r.name, r.capacity + '%', r.status, r.location, r.dependencies_json, r.allocated_to || 'NULL']);
+      } else if (tabName === 'requests') {
+        headers = ['ID', 'Type', 'Urgency', 'Status', 'Created At', 'Allocated Res', 'Preempted Req'];
+        rows = systemState.requests.map(r => [r.id, r.type, r.urgency + '%', r.status, new Date(r.created_at).toLocaleTimeString(), r.allocated_resource_id || 'NULL', r.preempted_request_id || 'NULL']);
+      } else if (tabName === 'bids') {
+        headers = ['ID', 'Request ID', 'Round', 'Resource ID', 'Score', 'Status', 'Breakdown'];
+        rows = systemState.bids.map(b => [b.id, b.request_id, b.round_num, b.resource_id, b.score.toFixed(4), b.status, b.breakdown_json]);
+      } else if (tabName === 'decisions') {
+        headers = ['ID', 'Request ID', 'Winning Resource', 'Rounds', 'Explanation', 'Preemptions'];
+        rows = systemState.decisions.map(d => [d.id, d.request_id, d.winning_resource_id, d.round_num, d.explanation, d.downstream_impact_json]);
+      } else if (tabName === 'negotiation_rounds') {
+        headers = ['Request ID', 'Round', 'Resource ID', 'Score', 'Status', 'Bypass Reason', 'Time'];
+        rows = systemState.negotiation_rounds.map(nr => [nr.request_id, nr.round_num, nr.resource_id, nr.bid_score.toFixed(4), nr.status, nr.bypass_reason || 'NULL', new Date(nr.timestamp).toLocaleTimeString()]);
+      } else if (tabName === 'environment') {
+        headers = ['Key', 'Value'];
+        rows = Object.entries(systemState.env).map(([k, v]) => [k, v]);
+      }
+
+      const thead = document.createElement("thead");
+      const hRow = document.createElement("tr");
+      hRow.className = "border-b border-[#e5ddd8] bg-[#f1edec] font-bold text-[#8c6c5a]";
+      headers.forEach(h => {
+        const th = document.createElement("th");
+        th.className = "p-3 font-semibold text-[11px]";
+        th.innerText = h;
+        hRow.appendChild(th);
+      });
+      thead.appendChild(hRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      if (rows.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = headers.length;
+        td.className = "p-4 text-center text-[#8c6c5a] italic";
+        td.innerText = "No records found in database.";
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      } else {
+        rows.forEach(r => {
+          const tr = document.createElement("tr");
+          tr.className = "border-b border-[#e5ddd8]/20 hover:bg-[#f1edec]/20 transition-colors";
+          r.forEach(val => {
+            const td = document.createElement("td");
+            td.className = "p-3 font-data-sm text-[11px] max-w-[280px] truncate";
+            td.innerText = val;
+            td.title = val;
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+      }
+      table.appendChild(tbody);
+    }
+
+    // Dynamic subtype mapping select populated
+    function updateSubtypeOptions() {
+      const type = document.getElementById("resType").value;
+      const select = document.getElementById("resSubtype");
+      select.innerHTML = "";
+
+      const subtypes = subtypeMapping[type] || [];
+      subtypes.forEach(sub => {
+        const opt = document.createElement("option");
+        opt.value = sub;
+        opt.innerText = sub;
+        select.appendChild(opt);
+      });
+
+      const depsContainer = document.getElementById("resDepsContainer");
+      depsContainer.innerHTML = "";
+
+      const dependencyRoles = [
+        { label: "Nurse Clara/John (Staff:Nurse)", value: "Staff:Nurse" },
+        { label: "Dr. Evans (Staff:Surgeon)", value: "Staff:Surgeon" },
+        { label: "Dr. Miller (Staff:Anesthesiologist)", value: "Staff:Anesthesiologist" },
+        { label: "Dr. Green (Staff:ER Doctor)", value: "Staff:ER Doctor" },
+        { label: "Ventilator (Equipment:Ventilator)", value: "Equipment:Ventilator" }
+      ];
+
+      dependencyRoles.forEach(role => {
+        const div = document.createElement("div");
+        div.className = "flex items-center gap-sm";
+        div.innerHTML = `
+          <input type="checkbox" id="depCheck-${role.value}" value="${role.value}" class="rounded border-gray-300 text-[#b05e41] focus:ring-[#b05e41]">
+          <label for="depCheck-${role.value}" class="text-body-md text-[#4a3a35] text-xs font-semibold">${role.label}</label>
+        `;
+        depsContainer.appendChild(div);
+      });
+    }
+
+    async function submitCreateResource() {
+      const id = document.getElementById("resId").value.trim();
+      const type = document.getElementById("resType").value;
+      const subtype = document.getElementById("resSubtype").value;
+      const name = document.getElementById("resName").value.trim();
+      const location = document.getElementById("resLocation").value.trim();
+      const status = document.getElementById("resStatus").value;
+
+      if (!id || !name || !location) {
+        alert("Please fill in all fields.");
+        return;
+      }
+
+      const checkboxes = document.querySelectorAll("#resDepsContainer input[type='checkbox']");
+      const selectedDeps = [];
+      checkboxes.forEach(cb => {
+        if (cb.checked) selectedDeps.push(cb.value);
+      });
+
+      const resource = {
+        id,
+        type,
+        subtype,
+        name,
+        location,
+        status,
+        dependencies_json: JSON.stringify(selectedDeps)
+      };
+
+      try {
+        const res = await fetch("/api/resource/add", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(resource)
+        });
+
+        if (res.ok) {
+          closeCreateResourceModal();
+          pollState();
+        } else {
+          const err = await res.json();
+          alert(`Creation failed: ${err.error}`);
+        }
+      } catch (e) {
+        alert("Gateway communication error.");
+      }
+    }
+
+    // Global caching and fingerprinting variables to eliminate page flickering
+    const explanationCache = {};
+    let lastInspectorDecisionId = null;
+    let lastQueueFingerprint = "";
+    let lastActivityFingerprint = "";
+    let lastPortfolioAgentId = null;
+    let lastPortfolioStateFingerprint = "";
+    let lastBidsFingerprint = "";
+
     // Polling backend state
     async function pollState() {
-      if (isNegotiating) return; // Freeze polling during active negotiation animations
+      if (isNegotiating) return;
       try {
         const res = await fetch("/api/state");
         if (res.ok) {
@@ -557,34 +936,381 @@
     function renderState() {
       if (!systemState) return;
 
-      // Render resource statuses
-      systemState.resources.forEach(res => {
-        const label = document.getElementById(`status-${res.id}`);
-        if (label) {
-          label.innerText = res.status;
-          const nodeDiv = document.getElementById(`node-${res.id}`).querySelector('.clay-node');
+      const select = document.getElementById("scenarioSelect");
+      if (systemState.env.scenario_context && select.value !== systemState.env.scenario_context) {
+        select.value = systemState.env.scenario_context;
+      }
+
+      drawDynamicLayout();
+      renderQueueBoard();
+      renderActivityFeed();
+
+      const explorer = document.getElementById("dbExplorerModal");
+      if (!explorer.classList.contains("hidden")) {
+        renderExplorerTable(currentDbTab);
+      }
+
+      if (selectedGroupAgentId) {
+        selectGroupAgent(selectedGroupAgentId);
+      }
+
+      if (systemState.decisions.length > 0) {
+        let dec = systemState.decisions[0];
+        if (selectedDecisionId) {
+          dec = systemState.decisions.find(d => d.id === selectedDecisionId) || dec;
+        }
+        inspectDecision(dec);
+      } else {
+        clearInspector();
+      }
+    }
+
+    // Draw dynamic circular pentagon layout of the 5 Group Agents
+    function drawDynamicLayout() {
+      const container = document.getElementById("networkContainer");
+      if (!container || !systemState) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const cx = containerRect.width / 2;
+      const cy = containerRect.height / 2;
+
+      const N = groupAgents.length;
+      const radius = Math.max(180, Math.min(containerRect.width, containerRect.height) * 0.38);
+
+      // Re-align circle if coordinates or IDs change
+      const currentKeys = Object.keys(nodePositions);
+      const stateIds = groupAgents.map(r => r.id);
+      const hasChanged = currentKeys.length !== stateIds.length || !stateIds.every(id => currentKeys.includes(id));
+      if (hasChanged) {
+        nodePositions = {};
+      }
+
+      groupAgents.forEach((agent, i) => {
+        // Initialize positions if not present
+        if (!nodePositions[agent.id]) {
+          const angle = (2 * Math.PI * i) / N - Math.PI / 2;
+          const x = cx + radius * Math.cos(angle);
+          const y = cy + radius * Math.sin(angle);
+          nodePositions[agent.id] = { x, y };
+        }
+
+        const x = nodePositions[agent.id].x;
+        const y = nodePositions[agent.id].y;
+
+        // Create node ONLY if it doesn't already exist in DOM (prevents redraw flicker)
+        let nodeDiv = document.getElementById(`node-${agent.id}`);
+        if (!nodeDiv) {
+          nodeDiv = document.createElement("div");
+          nodeDiv.id = `node-${agent.id}`;
+          nodeDiv.className = "absolute dynamic-node z-20 -translate-x-1/2 -translate-y-1/2 select-none";
           
-          if (res.status === 'OCCUPIED') {
-            label.className = "font-label-caps text-[#ba1a1a] text-[10px]";
-            nodeDiv.className = "clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center opacity-60";
-          } else if (res.status === 'RESERVED') {
-            label.className = "font-label-caps text-[#a67c52] text-[10px]";
-            nodeDiv.className = "clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center opacity-70";
-          } else if (res.status === 'OPTIMUM') {
-            label.className = "font-label-caps text-[#b05e41] text-[10px]";
-            nodeDiv.className = "clay-node blob-alt w-36 h-36 flex flex-col items-center justify-center p-sm text-center clay-node-active";
-          } else {
-            label.className = "font-label-caps text-[#8c6c5a] text-[10px]";
-            nodeDiv.className = "clay-node blob-alt w-32 h-32 flex flex-col items-center justify-center p-sm text-center";
-          }
+          nodeDiv.innerHTML = `
+            <div class="clay-node blob w-24 h-24 flex flex-col items-center justify-center p-xs text-center cursor-move">
+              <span class="material-symbols-outlined text-[22px] mb-1 pointer-events-none"></span>
+              <p class="font-body-md font-bold text-[#4a3a35] text-[11px] leading-tight pointer-events-none"></p>
+              <span class="font-label-caps text-[8px] mt-1 pointer-events-none" id="status-${agent.id}"></span>
+            </div>
+          `;
+          
+          container.appendChild(nodeDiv);
+
+          const innerEl = nodeDiv.querySelector('.clay-node');
+          innerEl.onclick = (e) => {
+            if (e.target === innerEl) {
+              selectGroupAgent(agent.id);
+            }
+          };
+
+          // Attach Drag listeners once
+          innerEl.addEventListener("mousedown", (e) => {
+            if (isNegotiating) return;
+            e.preventDefault();
+            selectGroupAgent(agent.id);
+
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const initialX = nodePositions[agent.id].x;
+            const initialY = nodePositions[agent.id].y;
+
+            function onMouseMove(moveEvent) {
+              const dx = moveEvent.clientX - startX;
+              const dy = moveEvent.clientY - startY;
+
+              let newX = initialX + dx;
+              let newY = initialY + dy;
+
+              newX = Math.max(50, Math.min(containerRect.width - 50, newX));
+              newY = Math.max(50, Math.min(containerRect.height - 50, newY));
+
+              nodePositions[agent.id].x = newX;
+              nodePositions[agent.id].y = newY;
+
+              nodeDiv.style.left = `${newX}px`;
+              nodeDiv.style.top = `${newY}px`;
+
+              drawConnections();
+            }
+
+            function onMouseUp() {
+              document.removeEventListener("mousemove", onMouseMove);
+              document.removeEventListener("mouseup", onMouseUp);
+            }
+
+            document.addEventListener("mousemove", onMouseMove);
+            document.addEventListener("mouseup", onMouseUp);
+          });
+
+          innerEl.addEventListener("touchstart", (e) => {
+            if (isNegotiating) return;
+            e.preventDefault();
+            selectGroupAgent(agent.id);
+
+            const touch = e.touches[0];
+            const startX = touch.clientX;
+            const startY = touch.clientY;
+            const initialX = nodePositions[agent.id].x;
+            const initialY = nodePositions[agent.id].y;
+
+            function onTouchMove(moveEvent) {
+              const tMove = moveEvent.touches[0];
+              const dx = tMove.clientX - startX;
+              const dy = tMove.clientY - startY;
+
+              let newX = initialX + dx;
+              let newY = initialY + dy;
+
+              newX = Math.max(50, Math.min(containerRect.width - 50, newX));
+              newY = Math.max(50, Math.min(containerRect.height - 50, newY));
+
+              nodePositions[agent.id].x = newX;
+              nodePositions[agent.id].y = newY;
+
+              nodeDiv.style.left = `${newX}px`;
+              nodeDiv.style.top = `${newY}px`;
+
+              drawConnections();
+            }
+
+            function onTouchEnd() {
+              document.removeEventListener("touchmove", onTouchMove);
+              document.removeEventListener("touchend", onTouchEnd);
+            }
+
+            document.addEventListener("touchmove", onTouchMove, { passive: false });
+            document.addEventListener("touchend", onTouchEnd);
+          });
+        }
+
+        // Apply updated position
+        nodeDiv.style.left = `${x}px`;
+        nodeDiv.style.top = `${y}px`;
+
+        // Calculate portfolio status metrics
+        const groupResources = systemState.resources.filter(r => r.type === agent.type);
+        const total = groupResources.length;
+        const occupied = groupResources.filter(r => r.status === 'OCCUPIED').length;
+
+        let statusText = "STANDBY";
+        let statusTextClass = "text-[#b05e41] font-bold";
+        let nodeClass = "clay-node blob w-24 h-24 flex flex-col items-center justify-center p-xs text-center cursor-move";
+
+        if (total === 0) {
+          statusText = "INACTIVE";
+          statusTextClass = "text-[#8c6c5a]";
+          nodeClass += " opacity-40";
+        } else if (occupied === total) {
+          statusText = "EXHAUSTED";
+          statusTextClass = "text-red-500 font-bold";
+          nodeClass += " opacity-65";
+        } else if (occupied > 0) {
+          statusText = `PARTIAL (${occupied}/${total})`;
+          statusTextClass = "text-amber-600 font-semibold";
+          nodeClass += " clay-node-active border-amber-400";
+        } else {
+          statusText = `STANDBY (${total})`;
+          statusTextClass = "text-green-600 font-bold";
+          nodeClass += " clay-node-active";
+        }
+
+        // Update DOM selectively
+        const innerEl = nodeDiv.querySelector('.clay-node');
+        const iconEl = innerEl.querySelector('.material-symbols-outlined');
+        const nameEl = innerEl.querySelector('p');
+        const statusEl = document.getElementById(`status-${agent.id}`);
+
+        if (innerEl.className !== nodeClass) innerEl.className = nodeClass;
+        if (iconEl.className !== `material-symbols-outlined ${agent.color} text-[22px] mb-1 pointer-events-none`) {
+          iconEl.className = `material-symbols-outlined ${agent.color} text-[22px] mb-1 pointer-events-none`;
+        }
+        if (iconEl.innerText !== agent.icon) iconEl.innerText = agent.icon;
+        if (nameEl.innerText !== agent.name) nameEl.innerText = agent.name;
+        if (statusEl.innerText !== statusText) statusEl.innerText = statusText;
+        if (statusEl.className !== `font-label-caps ${statusTextClass} text-[8px] mt-1 pointer-events-none`) {
+          statusEl.className = `font-label-caps ${statusTextClass} text-[8px] mt-1 pointer-events-none`;
         }
       });
 
-      // Render activity feed (SIGNAL HARMONY & AUDIT LOGS)
-      const feed = document.getElementById("activityFeed");
-      feed.innerHTML = "";
+      // Clear any removed nodes from DOM
+      const activeIds = groupAgents.map(r => `node-${r.id}`);
+      container.querySelectorAll(".dynamic-node").forEach(n => {
+        if (!activeIds.includes(n.id)) n.remove();
+      });
 
-      // Group and sort all actions
+      drawConnections();
+    }
+
+    // Draw quadratic curves from Group Agents to Central core node
+    function drawConnections(activeHighlightNodes = [], dependencyLinks = []) {
+      const svg = document.getElementById("networkSvg");
+      if (!svg) return;
+      svg.innerHTML = "";
+      
+      const container = document.getElementById("networkContainer");
+      const coreNode = document.getElementById("coreNodeContainer");
+      if (!coreNode || !container || !systemState) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const coreRect = coreNode.getBoundingClientRect();
+      const cx = coreRect.left - containerRect.left + coreRect.width / 2;
+      const cy = coreRect.top - containerRect.top + coreRect.height / 2;
+
+      groupAgents.forEach(agent => {
+        const nodeEl = document.getElementById(`node-${agent.id}`);
+        if (!nodeEl) return;
+        const nodeRect = nodeEl.getBoundingClientRect();
+        const nx = nodeRect.left - containerRect.left + nodeRect.width / 2;
+        const ny = nodeRect.top - containerRect.top + nodeRect.height / 2;
+
+        const dx = nx - cx;
+        const dy = ny - cy;
+        const mx = (cx + nx) / 2;
+        const my = (cy + ny) / 2;
+        const len = Math.sqrt(dx*dx + dy*dy);
+
+        const offset = 20;
+        const px = -(dy / len) * offset;
+        const py = (dx / len) * offset;
+        const qx = mx + px;
+        const qy = my + py;
+
+        const isHighlighted = activeHighlightNodes.includes(agent.id);
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        let className = "liquid-string opacity-25";
+        if (isHighlighted) {
+          className = "liquid-string flowing-path";
+        }
+        path.setAttribute("class", className);
+        path.setAttribute("d", `M ${nx} ${ny} Q ${qx} ${qy} ${cx} ${cy}`);
+        svg.appendChild(path);
+      });
+
+      // Draw dashed link lines for active round dependencies between Group Agents
+      dependencyLinks.forEach(link => {
+        const fromEl = document.getElementById(`node-${link.from}`);
+        const toEl = document.getElementById(`node-${link.to}`);
+        if (!fromEl || !toEl) return;
+
+        const fromRect = fromEl.getBoundingClientRect();
+        const toRect = toEl.getBoundingClientRect();
+
+        const fx = fromRect.left - containerRect.left + fromRect.width / 2;
+        const fy = fromRect.top - containerRect.top + fromRect.height / 2;
+        const tx = toRect.left - containerRect.left + toRect.width / 2;
+        const ty = toRect.top - containerRect.top + toRect.height / 2;
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("class", "liquid-string");
+        path.setAttribute("stroke", link.color || "#a67c52");
+        path.setAttribute("stroke-dasharray", "5 5");
+        path.setAttribute("stroke-width", "3");
+        path.setAttribute("d", `M ${fx} ${fy} L ${tx} ${ty}`);
+        svg.appendChild(path);
+      });
+    }
+
+    // Render Request Queue Board (with fingerprint guards to prevent flickering)
+    function renderQueueBoard() {
+      const container = document.getElementById("queueContainer");
+      if (!container || !systemState) return;
+
+      const queuedRequests = systemState.requests.filter(r => r.status === 'PENDING' || r.status === 'PREEMPTED' || r.status === 'NEGOTIATING' || r.status === 'LOCKED');
+      
+      const currentFingerprint = JSON.stringify(queuedRequests.map(r => ({ id: r.id, status: r.status, urgency: r.urgency })));
+      if (lastQueueFingerprint === currentFingerprint) {
+        return;
+      }
+      lastQueueFingerprint = currentFingerprint;
+
+      const pendingCount = systemState.requests.filter(r => r.status === 'PENDING' || r.status === 'PREEMPTED' || r.status === 'NEGOTIATING').length;
+      const badge = document.getElementById("queueCount");
+      badge.innerText = `${pendingCount} PENDING`;
+
+      if (queuedRequests.length === 0) {
+        container.innerHTML = `<div class="p-lg text-center text-label-caps text-[#8c6c5a] italic text-xs">Queue empty. Add emergency request.</div>`;
+        return;
+      }
+
+      container.innerHTML = "";
+      queuedRequests.forEach(req => {
+        const div = document.createElement("div");
+        div.className = "flex justify-between items-center py-2.5 border-b border-[#e5ddd8]/30";
+        
+        let statusBadge = "";
+        if (req.status === 'PENDING') {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-bold">PENDING</span>`;
+        } else if (req.status === 'PREEMPTED') {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[9px] font-bold" title="Preempted by a higher priority case!">PREEMPTED</span>`;
+        } else if (req.status === 'NEGOTIATING') {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[9px] font-bold animate-pulse">NEGOTIATING</span>`;
+        } else if (req.status === 'LOCKED') {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full bg-green-100 text-green-800 text-[9px] font-bold">LOCKED</span>`;
+        }
+
+        let actionBtn = "";
+        if (currentRole === 'admin') {
+          if (req.status === 'LOCKED') {
+            actionBtn = `<button onclick="releaseRequest('${req.id}')" class="px-3 py-1 bg-green-600 text-white text-[10px] font-bold rounded-full hover:bg-green-700 transition-all shadow-sm">RELEASE</button>`;
+          } else if (req.status !== 'NEGOTIATING') {
+            actionBtn = `<button onclick="negotiateRequest('${req.id}')" class="px-3 py-1 bg-[#b05e41] text-white text-[10px] font-bold rounded-full hover:bg-[#8c4b34] transition-all shadow-sm">NEGOTIATE</button>`;
+          }
+        }
+
+        div.innerHTML = `
+          <div class="flex flex-col">
+            <span class="font-body-md font-bold text-xs text-[#4a3a35]">${req.id}: ${req.type}</span>
+            <span class="text-[10px] text-[#8c6c5a] flex items-center gap-2 mt-0.5">Urgency: <strong class="text-[#b05e41]">${req.urgency}%</strong> ${statusBadge}</span>
+          </div>
+          ${actionBtn}
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    // Release allocated resources for locked request
+    async function releaseRequest(requestId) {
+      if (currentRole !== 'admin') return;
+      try {
+        const res = await fetch("/api/queue/release", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestId })
+        });
+        if (res.ok) {
+          pollState();
+        } else {
+          alert("Failed to release resources.");
+        }
+      } catch (e) {
+        alert("Gateway network communication failure.");
+      }
+    }
+
+    // Render activity feed (SYSTEM AUDIT LOG) with fingerprint guards to prevent flickering
+    function renderActivityFeed() {
+      const feed = document.getElementById("activityFeed");
+      if (!feed || !systemState) return;
+
       const logs = [];
       systemState.auditLogs.forEach(log => {
         logs.push({
@@ -598,17 +1324,21 @@
       systemState.decisions.slice(0, 10).forEach(dec => {
         logs.push({
           type: 'decision',
-          title: `Reallocation successful - ${dec.winning_resource_id}`,
-          desc: `Request ${dec.request_id} finalized in round ${dec.round_num}`,
+          title: `Allocation finalized - ${dec.winning_resource_id}`,
+          desc: `Request ${dec.request_id} locked in round ${dec.round_num}`,
           time: new Date(dec.created_at).toLocaleTimeString()
         });
       });
 
-      // Sort logs by time (newest first)
-      logs.sort((a,b) => {
-        return b.time.localeCompare(a.time);
-      });
+      logs.sort((a,b) => b.time.localeCompare(a.time));
 
+      const currentFingerprint = JSON.stringify(logs);
+      if (lastActivityFingerprint === currentFingerprint) {
+        return;
+      }
+      lastActivityFingerprint = currentFingerprint;
+
+      feed.innerHTML = "";
       if (logs.length === 0) {
         feed.innerHTML = `<p class="font-body-md text-[#8c6c5a] italic">Awaiting database transactions...</p>`;
       } else {
@@ -620,134 +1350,113 @@
             : `<div class="absolute -left-[30px] top-1.5 w-3 h-3 rounded-full bg-[#fdfaf8] border-2 border-[#e5ddd8] shadow-sm"></div>`;
           div.innerHTML = `
             ${dotHtml}
-            <p class="font-body-md ${l.type === 'decision' ? 'text-[#4a3a35] font-semibold' : 'text-[#8c6c5a]'}">${l.title}</p>
-            <span class="text-data-sm text-[#8c6c5a]">${l.time} • ${l.desc}</span>
+            <p class="font-body-md text-xs ${l.type === 'decision' ? 'text-[#4a3a35] font-semibold' : 'text-[#8c6c5a]'}">${l.title}</p>
+            <span class="text-[10px] text-[#8c6c5a]">${l.time} • ${l.desc}</span>
           `;
           feed.appendChild(div);
         });
       }
-
-      // Draw lines
-      drawConnections();
-
-      // Render decision inspector (use selected or newest)
-      if (systemState.decisions.length > 0) {
-        let dec = systemState.decisions[0];
-        if (selectedDecisionId) {
-          dec = systemState.decisions.find(d => d.id === selectedDecisionId) || dec;
-        }
-        inspectDecision(dec);
-      } else {
-        clearInspector();
-      }
     }
 
-    // Drawing connections using organic bezier curves from nodes to Central node
-    function drawConnections(highlightId = null) {
-      const svg = document.getElementById("networkSvg");
-      svg.innerHTML = "";
-      
-      const container = document.getElementById("networkContainer");
-      const coreNode = document.getElementById("coreNode");
-      if (!coreNode || !container) return;
-
-      const containerRect = container.getBoundingClientRect();
-      const coreRect = coreNode.getBoundingClientRect();
-
-      const cx = coreRect.left - containerRect.left + coreRect.width / 2;
-      const cy = coreRect.top - containerRect.top + coreRect.height / 2;
-
-      // Identify candidates
-      const nodeIds = ["ICU-02", "ICU-01", "Vent-03", "Staff-A"];
-      nodeIds.forEach(id => {
-        const nodeEl = document.getElementById(`node-${id}`);
-        if (!nodeEl) return;
-        const nodeRect = nodeEl.getBoundingClientRect();
-        
-        const nx = nodeRect.left - containerRect.left + nodeRect.width / 2;
-        const ny = nodeRect.top - containerRect.top + nodeRect.height / 2;
-
-        // Draw organic quadratic bezier curves
-        // Control point bends slightly away from center
-        const mx = (cx + nx) / 2;
-        const my = (cy + ny) / 2;
-        const dx = nx - cx;
-        const dy = ny - cy;
-
-        // Perpendicular offset for organic curves
-        const offset = 30;
-        const len = Math.sqrt(dx*dx + dy*dy);
-        const px = -(dy / len) * offset;
-        const py = (dx / len) * offset;
-
-        const qx = mx + px;
-        const qy = my + py;
-
-        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-        let className = "liquid-string opacity-30";
-        if (highlightId && highlightId === id) {
-          className = "liquid-string flowing-path";
-        }
-        path.setAttribute("class", className);
-        path.setAttribute("d", `M ${nx} ${ny} Q ${qx} ${qy} ${cx} ${cy}`);
-        svg.appendChild(path);
-      });
-    }
-
-    // Inspect decision details
+    // Inspect decision details & display clean candidate bids matrix
     async function inspectDecision(decision) {
       selectedDecisionId = decision.id;
-
-      // Find matching request
       const req = systemState.requests.find(r => r.id === decision.request_id);
       if (!req) return;
 
-      document.getElementById("inspectorReqId").innerText = `${req.id}: ${req.type}`;
-      document.getElementById("inspectorStatus").innerText = req.status;
-
-      // Update progress bars
-      document.getElementById("inspectorUrgencyText").innerText = `${req.urgency}%`;
-      document.getElementById("inspectorUrgencyBar").style.width = `${req.urgency}%`;
-
-      // Get availability of winning resource
-      const winRes = systemState.resources.find(r => r.id === decision.winning_resource_id);
-      let availScoreVal = 75;
-      if (winRes) {
-        if (winRes.status === 'OPTIMUM' || winRes.status === 'AVAILABLE') availScoreVal = 100;
-        else if (winRes.status === 'STANDBY') availScoreVal = 80;
-        else availScoreVal = 20;
+      // Update static DOM elements only if they actually changed
+      if (document.getElementById("inspectorReqId").innerText !== `${req.id}: ${req.type}`) {
+        document.getElementById("inspectorReqId").innerText = `${req.id}: ${req.type}`;
       }
-      document.getElementById("inspectorAvailText").innerText = `${availScoreVal}%`;
-      document.getElementById("inspectorAvailBar").style.width = `${availScoreVal}%`;
+      if (document.getElementById("inspectorStatus").innerText !== req.status) {
+        document.getElementById("inspectorStatus").innerText = req.status;
+      }
 
-      // Find winning bid score
-      const winningBid = systemState.bids.find(b => b.request_id === req.id && b.resource_id === decision.winning_resource_id);
-      document.getElementById("inspectorScore").innerText = winningBid ? winningBid.score.toFixed(3) : "0.000";
+      const urgencyText = `${req.urgency}%`;
+      if (document.getElementById("inspectorUrgencyText").innerText !== urgencyText) {
+        document.getElementById("inspectorUrgencyText").innerText = urgencyText;
+        document.getElementById("inspectorUrgencyBar").style.width = urgencyText;
+      }
 
-      // Render candidate comparison matrix
+      const roundsText = `${decision.round_num} Rounds`;
+      if (document.getElementById("inspectorRoundsText").innerText !== roundsText) {
+        document.getElementById("inspectorRoundsText").innerText = roundsText;
+        document.getElementById("inspectorRoundsBar").style.width = `${(decision.round_num / 5) * 100}%`;
+      }
+
+      const winnerText = decision.winning_resource_id || "None";
+      if (document.getElementById("inspectorWinner").innerText !== winnerText) {
+        document.getElementById("inspectorWinner").innerText = winnerText;
+      }
+
+      // Check if bids list has changed to avoid redraw flicker
+      const bids = systemState.bids.filter(b => b.request_id === req.id);
+      const bidsFingerprint = JSON.stringify(bids) + decision.winning_resource_id + req.status;
+      if (lastBidsFingerprint !== bidsFingerprint) {
+        lastBidsFingerprint = bidsFingerprint;
+        renderBidsMatrix(req, decision, bids);
+      }
+
+      // Fetch AI explanation ONLY if decision ID changes
+      if (lastInspectorDecisionId !== decision.id) {
+        lastInspectorDecisionId = decision.id;
+        fetchExplanation(decision);
+      }
+
+      highlightSelectedNode(decision.winning_resource_id);
+    }
+
+    // Render Matrix rows separate function
+    function renderBidsMatrix(req, decision, reqBids) {
       const matrix = document.getElementById("matrixContainer");
       matrix.innerHTML = "";
 
-      const reqBids = systemState.bids.filter(b => b.request_id === req.id);
-      // Sort bids by score descending
-      reqBids.sort((a,b) => b.score - a.score);
+      reqBids.sort((a, b) => {
+        if (a.round_num !== b.round_num) {
+          return a.round_num - b.round_num;
+        }
+        return b.score - a.score;
+      });
+
+      if (reqBids.length === 0) {
+        matrix.innerHTML = `<div class="p-lg text-center text-label-caps text-[#8c6c5a] italic text-xs">No active candidates</div>`;
+        return;
+      }
 
       reqBids.forEach(bid => {
-        const isWinner = bid.resource_id === decision.winning_resource_id;
-        
+        const isWinner = bid.resource_id === decision.winning_resource_id && bid.round_num === decision.round_num;
+        const isBypassed = bid.status === 'BYPASSED';
+
         const row = document.createElement("div");
-        row.className = `flex justify-between items-center p-lg transition-colors cursor-pointer ${isWinner ? 'bg-[#b05e41]/5 hover:bg-[#b05e41]/10 border-l-4 border-[#b05e41]' : 'hover:bg-[#f1edec]/40 text-[#4a3a35]'}`;
+        row.className = `flex justify-between items-center p-lg transition-colors cursor-pointer text-xs ${isWinner ? 'bg-green-500/5 hover:bg-green-500/10 border-l-4 border-green-600' : (isBypassed ? 'bg-red-500/5 hover:bg-red-500/10 border-l-4 border-red-500' : 'hover:bg-[#f1edec]/40')} text-[#4a3a35]`;
         row.onclick = () => {
           highlightSelectedNode(bid.resource_id);
         };
         
+        let scoreText = parseFloat(bid.score).toFixed(4);
+        const breakdown = JSON.parse(bid.breakdown_json || "{}");
+        const hoverTitle = `Urgency Contribution: ${breakdown.urgency_contrib}\nAvailability Contribution: ${breakdown.availability_contrib}\nDistance Contribution: ${breakdown.distance_contrib}\nDistance: ${breakdown.distance || 'N/A'}`;
+
+        let labelStatusText = `R${bid.round_num}`;
+        if (isWinner) {
+          labelStatusText += ` • Winner`;
+        } else if (isBypassed) {
+          labelStatusText += ` • Bypassed`;
+        } else {
+          labelStatusText += ` • Candidate`;
+        }
+
         const labelHtml = isWinner
-          ? `<span class="font-body-md font-bold text-[#b05e41] flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">task_alt</span>${bid.resource_id} (Optimum)</span>`
-          : `<span class="font-body-md text-[#4a3a35]">${bid.resource_id}</span>`;
+          ? `<span class="font-body-md font-bold text-green-700 flex flex-col"><span>${bid.resource_id}</span><span class="text-[9px] font-normal text-green-600">${labelStatusText}</span></span>`
+          : (isBypassed 
+              ? `<span class="font-body-md text-[#8c6c5a] flex flex-col"><span>${bid.resource_id}</span><span class="text-[9px] text-red-500 font-semibold">${labelStatusText}</span></span>`
+              : `<span class="font-body-md text-[#4a3a35] flex flex-col"><span>${bid.resource_id}</span><span class="text-[9px] text-[#8c6c5a]">${labelStatusText}</span></span>`);
           
         const scoreHtml = isWinner
-          ? `<span class="font-data-lg text-[#b05e41] font-extrabold tracking-tight">${bid.score.toFixed(3)}</span>`
-          : `<span class="font-data-sm text-[#8c6c5a] font-medium">${bid.score.toFixed(3)}</span>`;
+          ? `<span class="font-data-lg text-green-700 font-extrabold tracking-tight" title="${hoverTitle}">${scoreText}</span>`
+          : (isBypassed
+              ? `<span class="font-data-sm text-[#8c6c5a] font-medium" title="${hoverTitle}">${scoreText}</span>`
+              : `<span class="font-data-sm text-[#4a3a35] font-semibold" title="${hoverTitle}">${scoreText}</span>`);
 
         row.innerHTML = `
           ${labelHtml}
@@ -755,39 +1464,150 @@
         `;
         matrix.appendChild(row);
       });
+    }
 
-      // Highlight winning node
-      highlightSelectedNode(decision.winning_resource_id);
-
-      // Render LLM explanation narrative
+    // Promise-cached Explanation fetcher to eliminate narrative flicker
+    async function fetchExplanation(decision) {
       const explanationEl = document.getElementById("inspectorExplanation");
-      explanationEl.innerText = `"Parsing metamorphic insight logs..."`;
       
+      // Serve from memory cache immediately if present
+      if (explanationCache[decision.id]) {
+        explanationEl.innerText = `"${explanationCache[decision.id]}"`;
+        return;
+      }
+
+      // Serve baseline SQLite explanation immediately to avoid empty states
+      explanationEl.innerText = `"${decision.explanation}"`;
+
       try {
         const expRes = await fetch(`/api/explain?decisionId=${decision.id}`);
         if (expRes.ok) {
           const expData = await expRes.json();
-          explanationEl.innerText = `"${expData.explanation}"`;
-        } else {
-          explanationEl.innerText = `"${decision.explanation}"`;
+          explanationCache[decision.id] = expData.explanation;
+          
+          // Verify user hasn't switched decisions during asynchronous fetch
+          if (lastInspectorDecisionId === decision.id) {
+            explanationEl.innerText = `"${expData.explanation}"`;
+          }
         }
       } catch (err) {
-        explanationEl.innerText = `"${decision.explanation}"`;
+        console.error("Narrative fetch failed", err);
       }
     }
 
-    function highlightSelectedNode(nodeId) {
-      // Deactivate all first
-      const nodeIds = ["ICU-02", "ICU-01", "Vent-03", "Staff-A"];
-      nodeIds.forEach(id => {
-        const nodeEl = document.getElementById(`node-${id}`).querySelector('.clay-node');
-        nodeEl.classList.remove("clay-node-active");
+    // Select Group Agent and trigger portfolio inspector
+    function selectGroupAgent(agentId) {
+      selectedGroupAgentId = agentId;
+      const agent = groupAgents.find(a => a.id === agentId);
+      if (!agent) return;
+
+      highlightSelectedGroupNode(agentId);
+
+      // Avoid refilling details if already active and identical
+      if (document.getElementById("portfolioAgentType").innerText !== `${agent.type} Portfolio`) {
+        document.getElementById("portfolioAgentType").innerText = `${agent.type} Portfolio`;
+      }
+      if (document.getElementById("portfolioAgentName").innerText !== agent.name) {
+        document.getElementById("portfolioAgentName").innerText = agent.name;
+      }
+
+      const subResources = systemState.resources.filter(r => r.type === agent.type);
+      const currentFingerprint = JSON.stringify(subResources.map(r => ({ id: r.id, status: r.status, allocated: r.allocated_to })));
+      
+      if (lastPortfolioAgentId === agentId && lastPortfolioStateFingerprint === currentFingerprint) {
+        // State unchanged, skip DOM manipulation to avoid redraw flicker
+        document.getElementById("portfolioInspector").classList.remove("hidden");
+        document.getElementById("decisionInspector").classList.add("hidden");
+        document.getElementById("narrativeInspector").classList.add("hidden");
+        return;
+      }
+      lastPortfolioAgentId = agentId;
+      lastPortfolioStateFingerprint = currentFingerprint;
+
+      const list = document.getElementById("portfolioList");
+      list.innerHTML = "";
+
+      subResources.forEach(res => {
+        const item = document.createElement("div");
+        item.className = "flex justify-between items-center py-2.5 text-xs text-[#4a3a35]";
+        
+        let statusBadge = "";
+        if (res.status === 'OCCUPIED') {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[9px] font-bold">OCCUPIED</span>`;
+        } else if (res.status === 'AVAILABLE' || res.status === 'STANDBY') {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full bg-green-100 text-green-800 text-[9px] font-bold">STANDBY</span>`;
+        } else {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[9px] font-bold">${res.status}</span>`;
+        }
+
+        const allocatedHtml = res.allocated_to
+          ? `<span class="text-[10px] text-[#8c6c5a]">Allocated to: <strong class="text-[#b05e41]">${res.allocated_to}</strong></span>`
+          : `<span class="text-[10px] text-green-600 font-semibold">Ready</span>`;
+
+        item.innerHTML = `
+          <div class="flex flex-col">
+            <span class="font-bold">${res.id}: ${res.name}</span>
+            <span class="text-[10px] text-[#8c6c5a] mt-0.5">${res.location} • ${allocatedHtml}</span>
+          </div>
+          ${statusBadge}
+        `;
+        list.appendChild(item);
       });
 
-      // Activate winner
-      const winnerEl = document.getElementById(`node-${nodeId}`);
-      if (winnerEl) {
-        winnerEl.querySelector('.clay-node').classList.add("clay-node-active");
+      document.getElementById("portfolioInspector").classList.remove("hidden");
+      document.getElementById("decisionInspector").classList.add("hidden");
+      document.getElementById("narrativeInspector").classList.add("hidden");
+    }
+
+    function closePortfolioInspector() {
+      selectedGroupAgentId = null;
+      lastPortfolioAgentId = null;
+      lastPortfolioStateFingerprint = "";
+      
+      document.getElementById("portfolioInspector").classList.add("hidden");
+      document.getElementById("decisionInspector").classList.remove("hidden");
+      document.getElementById("narrativeInspector").classList.remove("hidden");
+      
+      if (systemState) {
+        groupAgents.forEach(agent => {
+          const nodeEl = document.getElementById(`node-${agent.id}`);
+          if (nodeEl) nodeEl.querySelector('.clay-node').classList.remove("clay-node-active");
+        });
+      }
+      drawConnections();
+    }
+
+    function highlightSelectedGroupNode(agentId) {
+      groupAgents.forEach(agent => {
+        const nodeEl = document.getElementById(`node-${agent.id}`);
+        if (nodeEl) {
+          const hasClass = nodeEl.querySelector('.clay-node').classList.contains("clay-node-active");
+          if (agent.id === agentId) {
+            if (!hasClass) nodeEl.querySelector('.clay-node').classList.add("clay-node-active");
+          } else {
+            if (hasClass) nodeEl.querySelector('.clay-node').classList.remove("clay-node-active");
+          }
+        }
+      });
+    }
+
+    function highlightSelectedNode(nodeId) {
+      if (!systemState) return;
+      
+      groupAgents.forEach(agent => {
+        const nodeEl = document.getElementById(`node-${agent.id}`);
+        if (nodeEl) {
+          nodeEl.querySelector('.clay-node').classList.remove("clay-node-active");
+        }
+      });
+
+      const res = systemState.resources.find(r => r.id === nodeId);
+      if (res) {
+        const groupAgentId = getGroupAgentIdForType(res.type);
+        const agentEl = document.getElementById(`node-${groupAgentId}`);
+        if (agentEl) {
+          agentEl.querySelector('.clay-node').classList.add("clay-node-active");
+        }
       }
     }
 
@@ -796,134 +1616,313 @@
       document.getElementById("inspectorStatus").innerText = "IDLE";
       document.getElementById("inspectorUrgencyText").innerText = "0%";
       document.getElementById("inspectorUrgencyBar").style.width = "0%";
-      document.getElementById("inspectorAvailText").innerText = "0%";
-      document.getElementById("inspectorAvailBar").style.width = "0%";
-      document.getElementById("inspectorScore").innerText = "0.000";
+      document.getElementById("inspectorRoundsText").innerText = "0 Rounds";
+      document.getElementById("inspectorRoundsBar").style.width = "0%";
+      document.getElementById("inspectorWinner").innerText = "None";
       document.getElementById("inspectorExplanation").innerText = "Awaiting decision sequence parameters...";
-      document.getElementById("matrixContainer").innerHTML = `<div class="p-lg text-center text-label-caps text-[#8c6c5a] italic">No active candidates</div>`;
+      document.getElementById("matrixContainer").innerHTML = `<div class="p-lg text-center text-label-caps text-[#8c6c5a] italic text-xs">No active candidates</div>`;
       
-      // Deactivate nodes
-      const nodeIds = ["ICU-02", "ICU-01", "Vent-03", "Staff-A"];
-      nodeIds.forEach(id => {
-        document.getElementById(`node-${id}`).querySelector('.clay-node').classList.remove("clay-node-active");
-      });
+      if (systemState) {
+        groupAgents.forEach(agent => {
+          const el = document.getElementById(`node-${agent.id}`);
+          if (el) el.querySelector('.clay-node').classList.remove("clay-node-active");
+        });
+      }
       drawConnections();
     }
 
-    // Trigger negotiation sequence via Express/Workers
-    async function triggerNegotiate() {
+    // Add request to pending queue or immediately negotiate
+    async function addRequest(isPendingOnly) {
       if (currentRole !== 'admin') return;
       const type = document.getElementById("synthType").value;
       const urgency = document.getElementById("synthUrgency").value;
       closeNegotiateModal();
 
-      isNegotiating = true;
+      if (isPendingOnly) {
+        try {
+          const res = await fetch("/api/queue/add", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type, urgency })
+          });
+          if (res.ok) {
+            pollState();
+          } else {
+            alert("Failed to queue request.");
+          }
+        } catch (e) {
+          alert("Gateway error.");
+        }
+      } else {
+        isNegotiating = true;
+        closePortfolioInspector();
+        const coreTitle = document.getElementById("coreTitle");
+        const coreStatus = document.getElementById("coreStatus");
+        const coreIcon = document.getElementById("coreIcon");
 
-      // Animate request initiation
+        coreTitle.innerText = "Broadcasting...";
+        coreStatus.innerText = `REQ: ${type}`;
+        coreIcon.innerText = "sensors";
+        coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[30px] mb-xs animate-pulse";
+
+        try {
+          const res = await fetch("/api/negotiate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type, urgency })
+          });
+          if (res.ok) {
+            const decision = await res.json();
+            const stateRes = await fetch("/api/state");
+            systemState = await stateRes.json();
+            
+            const rounds = systemState.negotiation_rounds.filter(r => r.request_id === decision.requestId);
+            const bids = systemState.bids.filter(b => b.request_id === decision.requestId);
+            const decObj = systemState.decisions.find(d => d.id === decision.decisionId);
+
+            await animateNegotiation(decObj, rounds, bids);
+            isNegotiating = false;
+            resetCoreNode();
+            renderState();
+          } else {
+            isNegotiating = false;
+            resetCoreNode();
+            alert("Allocation dispatch failed.");
+          }
+        } catch (err) {
+          isNegotiating = false;
+          resetCoreNode();
+          alert("Gateway breakdown.");
+        }
+      }
+    }
+
+    // Trigger negotiation on a specific queued request
+    async function negotiateRequest(requestId) {
+      if (currentRole !== 'admin') return;
+      isNegotiating = true;
+      closePortfolioInspector();
+      
+      const req = systemState.requests.find(r => r.id === requestId);
+      
       const coreTitle = document.getElementById("coreTitle");
       const coreStatus = document.getElementById("coreStatus");
       const coreIcon = document.getElementById("coreIcon");
 
-      coreTitle.innerText = "Broadcasting...";
-      coreStatus.innerText = `REQ: ${type}`;
+      coreTitle.innerText = "Negotiating...";
+      coreStatus.innerText = `REQ: ${req.type}`;
       coreIcon.innerText = "sensors";
-      coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[40px] mb-sm animate-pulse";
+      coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[30px] mb-xs animate-pulse";
 
-      // 1. Highlight all relevant connecting liquid lines
-      const candidates = type === 'Trauma' || type === 'ICU Bed' ? ['ICU-01', 'ICU-02'] : ['Vent-03'];
-      
-      // Cycle flowing paths animation
-      let frame = 0;
-      const interval = setInterval(() => {
-        const currentHighlightNode = candidates[frame % candidates.length];
-        drawConnections(currentHighlightNode);
+      try {
+        const res = await fetch("/api/queue/negotiate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ requestId })
+        });
+        if (res.ok) {
+          const decision = await res.json();
+          const stateRes = await fetch("/api/state");
+          systemState = await stateRes.json();
+          
+          const rounds = systemState.negotiation_rounds.filter(r => r.request_id === requestId);
+          const bids = systemState.bids.filter(b => b.request_id === requestId);
+          const decObj = systemState.decisions.find(d => d.id === decision.decisionId);
+
+          await animateNegotiation(decObj, rounds, bids);
+          isNegotiating = false;
+          resetCoreNode();
+          renderState();
+        } else {
+          isNegotiating = false;
+          resetCoreNode();
+          alert("Negotiation rejected.");
+        }
+      } catch (e) {
+        isNegotiating = false;
+        resetCoreNode();
+        alert("Gateway breakdown.");
+      }
+    }
+
+    // Step-by-Step Group Agent Negotiation Replay Visualizer
+    async function animateNegotiation(decision, rounds, bids) {
+      const coreTitle = document.getElementById("coreTitle");
+      const coreStatus = document.getElementById("coreStatus");
+      const coreIcon = document.getElementById("coreIcon");
+      const overlay = document.getElementById("scoreOverlays");
+
+      const maxRounds = decision.round_num;
+      const sleep = ms => new Promise(res => setTimeout(res, ms));
+      overlay.innerHTML = "";
+
+      for (let r = 1; r <= maxRounds; r++) {
+        coreTitle.innerText = `Negotiation R${r}`;
+        coreStatus.innerText = "Calculating scores...";
+        coreIcon.innerText = "sync";
+        coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[30px] mb-xs animate-spin";
+
+        const roundBids = bids.filter(b => b.round_num === r);
+        const roundRounds = rounds.filter(rn => rn.round_num === r);
+
+        // Highlight round active Group Agent connection lines
+        const activeGroupIds = roundBids.map(b => {
+          const res = systemState.resources.find(re => re.id === b.resource_id);
+          return res ? getGroupAgentIdForType(res.type) : null;
+        }).filter(Boolean);
         
-        // Spawn mock bidding floaters
-        const overlay = document.getElementById("scoreOverlays");
+        drawConnections(activeGroupIds);
+
+        // Draw bid labels floating above the parent Group Agent node
         overlay.innerHTML = "";
-        
-        candidates.forEach(nodeId => {
-          const nodeEl = document.getElementById(`node-${nodeId}`);
+        roundBids.forEach(bid => {
+          const res = systemState.resources.find(re => re.id === bid.resource_id);
+          if (!res) return;
+          const groupAgentId = getGroupAgentIdForType(res.type);
+          const nodeEl = document.getElementById(`node-${groupAgentId}`);
+          if (!nodeEl) return;
           const nodeRect = nodeEl.getBoundingClientRect();
           const parentRect = document.getElementById("networkContainer").getBoundingClientRect();
-          
-          const nx = nodeRect.left - parentRect.left + nodeRect.width/2;
+          const nx = nodeRect.left - parentRect.left + nodeRect.width / 2;
           const ny = nodeRect.top - parentRect.top;
 
-          const bidVal = (5 + Math.random() * 4).toFixed(3);
-
           const floatText = document.createElement("div");
-          floatText.className = "absolute text-data-sm bg-[#faf7f5]/90 border border-[#b05e41]/20 px-2 py-0.5 rounded-full font-bold text-[#b05e41] transition-all duration-300 shadow-sm";
-          floatText.style.left = `${nx - 25}px`;
-          floatText.style.top = `${ny - 15}px`;
-          floatText.innerText = `BID: ${bidVal}`;
+          floatText.className = "absolute text-[10px] bg-[#faf7f5]/95 border border-[#b05e41]/30 px-2 py-0.5 rounded-full font-bold text-[#b05e41] shadow-md transition-all duration-300";
+          floatText.style.left = `${nx - 30}px`;
+          floatText.style.top = `${ny - 16}px`;
+          floatText.innerText = `${bid.resource_id}: ${bid.score.toFixed(3)}`;
           overlay.appendChild(floatText);
         });
 
-        frame++;
-      }, 400);
+        await sleep(1500);
 
-      // Trigger server endpoint
+        roundBids.sort((a,b) => b.score - a.score);
+        const topBid = roundBids[0];
+        if (!topBid) continue;
+
+        coreStatus.innerText = `Top Bidder: ${topBid.resource_id}`;
+        highlightSelectedNode(topBid.resource_id);
+        await sleep(1000);
+
+        // Validate dependencies between Group Agents
+        const resObj = systemState.resources.find(re => re.id === topBid.resource_id);
+        const deps = JSON.parse(resObj.dependencies_json || "[]");
+
+        if (deps.length > 0) {
+          coreStatus.innerText = "Validating Dependencies...";
+          let depLinks = [];
+          const candidateGroupAgentId = getGroupAgentIdForType(resObj.type);
+          
+          deps.forEach(depStr => {
+            const [depType, depSubtype] = depStr.split(":");
+            const depGroupAgentId = getGroupAgentIdForType(depType);
+            const matches = systemState.resources.filter(re => re.type === depType && re.subtype === depSubtype);
+            
+            if (candidateGroupAgentId && depGroupAgentId) {
+              depLinks.push({
+                from: candidateGroupAgentId,
+                to: depGroupAgentId,
+                color: matches.every(m => m.status === 'OCCUPIED') ? '#ba1a1a' : '#059669'
+              });
+            }
+          });
+
+          drawConnections([candidateGroupAgentId], depLinks);
+          await sleep(1200);
+        }
+
+        const roundRes = roundRounds.find(rn => rn.resource_id === topBid.resource_id);
+        if (roundRes && roundRes.status === 'BYPASSED') {
+          coreStatus.innerText = "Bypassed!";
+          coreIcon.innerText = "cancel";
+          coreIcon.className = "material-symbols-outlined text-red-500 text-[30px] mb-xs animate-bounce";
+
+          if (roundRes.bypass_reason.includes("Mediation")) {
+            showMediationOverlay(roundRes.bypass_reason);
+            await sleep(3500);
+            closeMediationOverlay();
+          } else {
+            await sleep(1200);
+          }
+
+          // Visual Group Agent node flash red
+          const candidateRes = systemState.resources.find(re => re.id === topBid.resource_id);
+          const groupAgentId = getGroupAgentIdForType(candidateRes.type);
+          const nodeEl = document.getElementById(`node-${groupAgentId}`);
+          if (nodeEl) {
+            const inner = nodeEl.querySelector('.clay-node');
+            inner.classList.add('border-red-500', 'bg-red-50');
+            await sleep(800);
+            inner.classList.remove('border-red-500', 'bg-red-50');
+          }
+        } else {
+          coreTitle.innerText = "Optimal Allocation";
+          coreStatus.innerText = `Winner: ${decision.winning_resource_id}`;
+          coreIcon.innerText = "check_circle";
+          coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[30px] mb-xs";
+
+          if (decision.downstream_impact_json && decision.downstream_impact_json !== '[]') {
+            const preempts = JSON.parse(decision.downstream_impact_json);
+            showPreemptionOverlay(preempts);
+            await sleep(3500);
+            closePreemptionOverlay();
+          } else {
+            await sleep(1000);
+          }
+          break;
+        }
+      }
+
+      overlay.innerHTML = "";
+    }
+
+    // Mediation UI helper overlays
+    function showMediationOverlay(reason) {
+      const overlay = document.getElementById("mediationOverlay");
+      const text = document.getElementById("mediationText");
+      text.innerText = reason;
+      overlay.classList.remove("hidden");
+      setTimeout(() => overlay.classList.add("opacity-100"), 50);
+    }
+
+    function closeMediationOverlay() {
+      const overlay = document.getElementById("mediationOverlay");
+      overlay.classList.remove("opacity-100");
+      setTimeout(() => overlay.classList.add("hidden"), 300);
+    }
+
+    function showPreemptionOverlay(preemptions) {
+      const overlay = document.getElementById("preemptionOverlay");
+      const text = document.getElementById("preemptionText");
+      const details = preemptions.map(p => `${p.resourceId} reallocated from ${p.preemptedRequestId}`).join("; ");
+      text.innerText = `${details}. Displaced requests returned to queue!`;
+      overlay.classList.remove("hidden");
+      setTimeout(() => overlay.classList.add("opacity-100"), 50);
+    }
+
+    function closePreemptionOverlay() {
+      const overlay = document.getElementById("preemptionOverlay");
+      overlay.classList.remove("opacity-100");
+      setTimeout(() => overlay.classList.add("hidden"), 300);
+    }
+
+    // Change environment scenario context
+    async function changeScenario() {
+      if (currentRole !== 'admin') return;
+      const scenario = document.getElementById("scenarioSelect").value;
       try {
-        const res = await fetch("/api/negotiate", {
+        const res = await fetch("/api/scenario", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type, urgency })
+          body: JSON.stringify({ scenario })
         });
-        
         if (res.ok) {
-          const decision = await res.json();
-          
-          // Let animation play for 2.5 seconds
-          setTimeout(() => {
-            clearInterval(interval);
-            document.getElementById("scoreOverlays").innerHTML = "";
-            
-            // Settle winner highlight
-            drawConnections();
-            
-            // Dynamic check: did counter round happen?
-            if (decision.round_num > 1) {
-              // Pulse the bypassed node in red first
-              const bypassedNode = 'ICU-01';
-              const bpEl = document.getElementById(`node-${bypassedNode}`).querySelector('.clay-node');
-              bpEl.className = "clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center border-2 border-red-400";
-              document.getElementById(`status-${bypassedNode}`).innerText = "BYPASSED";
-              
-              // Append a visual indicator in activity feed
-              setTimeout(() => {
-                bpEl.className = "clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center opacity-40";
-              }, 1200);
-            }
-
-            coreTitle.innerText = "Optimal Alloc";
-            coreStatus.innerText = `Winner: ${decision.winning_resource_id}`;
-            coreIcon.innerText = "check_circle";
-            coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[40px] mb-sm";
-
-            isNegotiating = false;
-            
-            // Poll immediately to grab the new state
-            fetch("/api/state").then(r => r.json()).then(state => {
-              systemState = state;
-              renderState();
-              // Inspect the newly generated decision
-              const dec = systemState.decisions.find(d => d.id === decision.decisionId);
-              if (dec) inspectDecision(dec);
-            });
-
-          }, 2400);
+          pollState();
         } else {
-          clearInterval(interval);
-          isNegotiating = false;
-          alert("Negotiation dispatch rejected by gateway.");
-          resetCoreNode();
+          alert("Failed to update scenario context.");
         }
-      } catch (err) {
-        clearInterval(interval);
-        isNegotiating = false;
-        alert("Gateway communication breakdown.");
-        resetCoreNode();
+      } catch (e) {
+        alert("Gateway breakdown.");
       }
     }
 
@@ -935,21 +1934,22 @@
       coreTitle.innerText = "System Idle";
       coreStatus.innerText = "Awaiting Trigger";
       coreIcon.innerText = "grain";
-      coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[40px] mb-sm";
+      coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[30px] mb-xs";
     }
 
+    // Reset coordinator scenario
     async function triggerReset() {
       if (currentRole !== 'admin') return;
-      if (!confirm("Are you sure you want to reseed all resources, decisions, and clear log indices?")) return;
+      if (!confirm("Are you sure you want to reseed all resources, clear active requests, and reset scenario context?")) return;
       
       try {
         const res = await fetch("/api/reset", { method: "POST" });
         if (res.ok) {
           selectedDecisionId = null;
+          closePortfolioInspector();
+          nodePositions = {}; // Reset drag coordinates
           resetCoreNode();
-          const stateRes = await fetch("/api/state");
-          systemState = await stateRes.json();
-          renderState();
+          pollState();
         }
       } catch (err) {
         alert("Reset pipeline failed.");

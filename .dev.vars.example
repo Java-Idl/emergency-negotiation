@@ -1,0 +1,4 @@
+# Duplicate this file to '.dev.vars' in the root directory for local development
+# Wrangler will automatically load these environment variables into the Worker context.
+
+GEMINI_API_KEY="AIzaSyYourActualGeminiKeyHere"

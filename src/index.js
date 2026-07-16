@@ -62,19 +62,43 @@ function getNegotiationStub(env) {
 export class NegotiationCoordinator extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    this.env = env;
     this.initializeDatabase();
   }
 
   initializeDatabase() {
+    // Check if the existing tables are stale (missing columns like round_num in bids or subtype in resources)
+    try {
+      const bidsInfo = Array.from(this.ctx.storage.sql.exec("PRAGMA table_info(bids)"));
+      const hasRoundNum = bidsInfo.some(col => col.name === "round_num");
+      
+      const resInfo = Array.from(this.ctx.storage.sql.exec("PRAGMA table_info(resources)"));
+      const hasSubtype = resInfo.some(col => col.name === "subtype");
+
+      if ((bidsInfo.length > 0 && !hasRoundNum) || (resInfo.length > 0 && !hasSubtype)) {
+        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS resources");
+        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS requests");
+        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS bids");
+        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS decisions");
+        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS negotiation_rounds");
+        this.ctx.storage.sql.exec("DROP TABLE IF EXISTS environment");
+      }
+    } catch (e) {
+      console.warn("Table inspection failed (normal if tables don't exist yet):", e);
+    }
+
     // Initialize SQLite tables in Durable Object storage
     this.ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS resources (
         id TEXT PRIMARY KEY,
         type TEXT NOT NULL,
+        subtype TEXT NOT NULL,
         name TEXT NOT NULL,
         capacity INTEGER NOT NULL,
         status TEXT NOT NULL,
-        location TEXT NOT NULL
+        location TEXT NOT NULL,
+        dependencies_json TEXT,
+        allocated_to TEXT
       );
     `);
 
@@ -84,7 +108,9 @@ export class NegotiationCoordinator extends DurableObject {
         type TEXT NOT NULL,
         urgency INTEGER NOT NULL,
         status TEXT NOT NULL,
-        created_at INTEGER NOT NULL
+        created_at INTEGER NOT NULL,
+        allocated_resource_id TEXT,
+        preempted_request_id TEXT
       );
     `);
 
@@ -92,8 +118,10 @@ export class NegotiationCoordinator extends DurableObject {
       CREATE TABLE IF NOT EXISTS bids (
         id TEXT PRIMARY KEY,
         request_id TEXT NOT NULL,
+        round_num INTEGER NOT NULL,
         resource_id TEXT NOT NULL,
         score REAL NOT NULL,
+        status TEXT NOT NULL, -- 'ACTIVE', 'BYPASSED', 'PREEMPTED_DEPENDENCY', 'WINNER'
         breakdown_json TEXT NOT NULL
       );
     `);
@@ -105,7 +133,28 @@ export class NegotiationCoordinator extends DurableObject {
         winning_resource_id TEXT NOT NULL,
         round_num INTEGER NOT NULL,
         explanation TEXT,
+        downstream_impact_json TEXT,
         created_at INTEGER NOT NULL
+      );
+    `);
+
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS negotiation_rounds (
+        id TEXT PRIMARY KEY,
+        request_id TEXT NOT NULL,
+        round_num INTEGER NOT NULL,
+        resource_id TEXT NOT NULL,
+        bid_score REAL NOT NULL,
+        status TEXT NOT NULL, -- 'PENDING', 'SELECTED', 'BYPASSED', 'PREEMPTED_DEPENDENCY', 'WINNER'
+        bypass_reason TEXT,
+        timestamp INTEGER NOT NULL
+      );
+    `);
+
+    this.ctx.storage.sql.exec(`
+      CREATE TABLE IF NOT EXISTS environment (
+        key TEXT PRIMARY KEY,
+        value TEXT
       );
     `);
 
@@ -123,15 +172,76 @@ export class NegotiationCoordinator extends DurableObject {
     this.ctx.storage.sql.exec("DELETE FROM requests");
     this.ctx.storage.sql.exec("DELETE FROM bids");
     this.ctx.storage.sql.exec("DELETE FROM decisions");
+    this.ctx.storage.sql.exec("DELETE FROM negotiation_rounds");
+    this.ctx.storage.sql.exec("DELETE FROM environment");
 
-    // Baseline Scenario
+    // Initialize environment settings
     this.ctx.storage.sql.exec(`
-      INSERT INTO resources (id, type, name, capacity, status, location) VALUES
-      ('ICU-01', 'ICU Bed', 'ICU Bed A', 100, 'RESERVED', 'Wing A'),
-      ('ICU-02', 'ICU Bed', 'ICU Bed B', 100, 'OPTIMUM', 'Wing B'),
-      ('Vent-03', 'Ventilator', 'Ventilator 3', 80, 'STANDBY', 'Storage Room 2'),
-      ('Staff-A', 'Staff', 'Staff Member A', 100, 'STANDBY', 'Duty Room');
+      INSERT OR REPLACE INTO environment (key, value) VALUES
+      ('scenario_context', 'Standard Operations'),
+      ('weights', '{"w_urgency":0.4,"w_avail":0.4,"w_dist":0.2,"reason":"Default baseline weights."}')
     `);
+
+    // Seed realistic resources representing all required components
+    this.ctx.storage.sql.exec(`
+      INSERT INTO resources (id, type, subtype, name, capacity, status, location, dependencies_json, allocated_to) VALUES
+      ('ICU-01', 'ICU Bed', 'Bed', 'ICU Bed A', 100, 'STANDBY', 'Wing A', '["Staff:Nurse"]', NULL),
+      ('ICU-02', 'ICU Bed', 'Bed', 'ICU Bed B', 100, 'STANDBY', 'Wing B', '["Staff:Nurse"]', NULL),
+      ('ICU-03', 'ICU Bed', 'Bed', 'ICU Bed C', 100, 'STANDBY', 'Wing C', '["Staff:Nurse"]', NULL),
+      
+      ('OR-01', 'Operating Room', 'OR', 'Surgical Suite 1', 100, 'STANDBY', 'Floor 2', '["Staff:Surgeon", "Staff:Anesthesiologist", "Equipment:Ventilator"]', NULL),
+      ('OR-02', 'Operating Room', 'OR', 'Surgical Suite 2', 100, 'STANDBY', 'Floor 2', '["Staff:Surgeon", "Staff:Anesthesiologist"]', NULL),
+      
+      ('Staff-Nurse-A', 'Staff', 'Nurse', 'Nurse Clara (ICU Specialist)', 100, 'STANDBY', 'Wing A', '[]', NULL),
+      ('Staff-Nurse-B', 'Staff', 'Nurse', 'Nurse John (ICU Specialist)', 100, 'STANDBY', 'Wing B', '[]', NULL),
+      ('Staff-Surgeon-A', 'Staff', 'Surgeon', 'Dr. Evans (Trauma Surgeon)', 100, 'STANDBY', 'Surgical Dept', '[]', NULL),
+      ('Staff-Anesth-A', 'Staff', 'Anesthesiologist', 'Dr. Miller (Anesthesiologist)', 100, 'STANDBY', 'Surgical Dept', '[]', NULL),
+      ('Staff-ERDoc-A', 'Staff', 'ER Doctor', 'Dr. Green (ER Physician)', 100, 'STANDBY', 'ER Wing', '[]', NULL),
+      
+      ('Vent-01', 'Equipment', 'Ventilator', 'Ventilator 1', 100, 'STANDBY', 'Storage Room 1', '[]', NULL),
+      ('Vent-02', 'Equipment', 'Ventilator', 'Ventilator 2', 100, 'STANDBY', 'Storage Room 2', '[]', NULL),
+      
+      ('ER-Bay-01', 'Emergency Facility', 'ER Bay', 'ER Resuscitation Bay 1', 100, 'STANDBY', 'ER Wing', '["Staff:ER Doctor"]', NULL)
+    `);
+    return { success: true };
+  }
+
+  // RPC method to set scenario context
+  async setScenarioContext(scenario) {
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO environment (key, value) VALUES ('scenario_context', ?)",
+      scenario
+    );
+    return { success: true };
+  }
+
+  // RPC method to add or replace a resource
+  async addResource(res) {
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO resources (id, type, subtype, name, capacity, status, location, dependencies_json, allocated_to) VALUES (?, ?, ?, ?, 100, ?, ?, ?, NULL)",
+      res.id,
+      res.type,
+      res.subtype,
+      res.name,
+      res.status,
+      res.location,
+      res.dependencies_json || "[]"
+    );
+    return { success: true };
+  }
+
+  // RPC method to release resources allocated to a request
+  async releaseRequest(requestId) {
+    // 1. Mark request as RESOLVED
+    this.ctx.storage.sql.exec(
+      "UPDATE requests SET status = 'RESOLVED' WHERE id = ?",
+      requestId
+    );
+    // 2. Set all resources allocated to this request back to STANDBY and clear allocated_to
+    this.ctx.storage.sql.exec(
+      "UPDATE resources SET status = 'STANDBY', allocated_to = NULL WHERE allocated_to = ?",
+      requestId
+    );
     return { success: true };
   }
 
@@ -141,7 +251,15 @@ export class NegotiationCoordinator extends DurableObject {
     const requests = Array.from(this.ctx.storage.sql.exec("SELECT * FROM requests ORDER BY created_at DESC"));
     const bids = Array.from(this.ctx.storage.sql.exec("SELECT * FROM bids"));
     const decisions = Array.from(this.ctx.storage.sql.exec("SELECT * FROM decisions ORDER BY created_at DESC"));
-    return { resources, requests, bids, decisions };
+    const negotiation_rounds = Array.from(this.ctx.storage.sql.exec("SELECT * FROM negotiation_rounds ORDER BY timestamp ASC"));
+    
+    const envRows = Array.from(this.ctx.storage.sql.exec("SELECT * FROM environment"));
+    const envMap = {};
+    envRows.forEach(row => {
+      envMap[row.key] = row.value;
+    });
+
+    return { resources, requests, bids, decisions, negotiation_rounds, env: envMap };
   }
 
   // RPC method to get single decision
@@ -161,12 +279,137 @@ export class NegotiationCoordinator extends DurableObject {
     );
   }
 
-  // RPC method to handle negotiation transaction
-  async submitRequest(type, urgency) {
+  // Active loop: call Gemini to synthesize weight rules dynamically
+  async getSynthesizedWeights(type, urgency, scenarioContext) {
+    const defaultWeights = { w_urgency: 0.4, w_avail: 0.4, w_dist: 0.2, reason: "Default baseline weights." };
+    if (!this.env || !this.env.GEMINI_API_KEY) {
+      return defaultWeights;
+    }
+
+    try {
+      const prompt = `You are the Coordinator Agent of an Emergency Multi-Agent Negotiation platform in a hospital.
+Current Emergency Scenario Context: "${scenarioContext}"
+Incoming Request:
+- Type of Resource Required: "${type}"
+- Urgency Level: ${urgency}/100
+
+We calculate resource bidding scores using:
+Score = (Urgency/100) * w_urgency * 10 + Availability * w_avail * 10 + (1 / Distance) * w_dist * 10
+
+Analyze the scenario and incoming request, and determine the optimal weights (w_urgency, w_avail, w_dist) to prioritize the correct properties.
+Rules:
+1. The weights must be positive floats.
+2. The weights must sum to exactly 1.0.
+3. Provide your output strictly as a JSON object, with no markdown formatting:
+{"w_urgency": float, "w_avail": float, "w_dist": float, "reason": "text explaining the clinical/operational justification"}
+
+Examples:
+- In gridlock/severe traffic, increase w_dist (distance weight) to prioritize nearby resources.
+- In extreme life-threatening cases (urgency > 90), maximize w_urgency.
+- In low-supply periods, maximize w_avail to prioritize idle, fully-functional resources.`;
+
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${this.env.GEMINI_API_KEY}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }]
+          })
+        }
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+        const cleaned = text.replace(/^```json/, "").replace(/^```/, "").replace(/```$/, "").trim();
+        const parsed = JSON.parse(cleaned);
+        if (typeof parsed.w_urgency === "number" && typeof parsed.w_avail === "number" && typeof parsed.w_dist === "number") {
+          const sum = parsed.w_urgency + parsed.w_avail + parsed.w_dist;
+          return {
+            w_urgency: parsed.w_urgency / sum,
+            w_avail: parsed.w_avail / sum,
+            w_dist: parsed.w_dist / sum,
+            reason: parsed.reason || "AI synthesized weights."
+          };
+        }
+      }
+    } catch (err) {
+      console.error("Failed to synthesize weights with Gemini", err);
+    }
+    return defaultWeights;
+  }
+
+  // Active loop: clinical preemption triage mediation using Gemini
+  async mediatePreemption(incomingReq, activeReq, resource, scenarioContext) {
+    if (!this.env || !this.env.GEMINI_API_KEY) {
+      return {
+        decision: incomingReq.urgency > activeReq.urgency ? "PREEMPT" : "DENY",
+        justification: `Fallback math comparison: incoming urgency ${incomingReq.urgency} vs active urgency ${activeReq.urgency}.`
+      };
+    }
+
+    try {
+      const prompt = `You are the Clinical Ethics and Triage Mediation Board for an emergency multi-agent reallocation platform.
+We have an operational resource conflict:
+Resource to allocate: ${resource.name} (Type: ${resource.type}, Subtype: ${resource.subtype})
+
+Current occupying assignment:
+- Request ID: ${activeReq.id}
+- Request Type: ${activeReq.type}
+- Urgency: ${activeReq.urgency}/100
+
+Proposed incoming assignment (wants to preempt/displace the current assignment):
+- Request ID: ${incomingReq.id}
+- Request Type: ${incomingReq.type}
+- Urgency: ${incomingReq.urgency}/100
+
+Hospital Scenario Context: "${scenarioContext}"
+
+Should the incoming request preempt the active request and displace the current patient/task?
+Answer rules:
+1. Provide a clear decision: "PREEMPT" to approve preemption, or "DENY" to reject it.
+2. Provide a 1-2 sentence clinical justification.
+3. Provide your output strictly as a JSON object, with no markdown formatting:
+{"decision": "PREEMPT" | "DENY", "justification": "text"}`;
+
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${this.env.GEMINI_API_KEY}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }]
+          })
+        }
+      );
+
+      if (response.ok) {
+        const data = await response.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+        const cleaned = text.replace(/^```json/, "").replace(/^```/, "").replace(/```$/, "").trim();
+        const parsed = JSON.parse(cleaned);
+        if (parsed.decision === "PREEMPT" || parsed.decision === "DENY") {
+          return {
+            decision: parsed.decision,
+            justification: parsed.justification || "Mediation resolved."
+          };
+        }
+      }
+    } catch (err) {
+      console.error("Failed to mediate preemption with Gemini", err);
+    }
+
+    return {
+      decision: incomingReq.urgency > activeReq.urgency ? "PREEMPT" : "DENY",
+      justification: `Fallback comparison due to mediation timeout: incoming urgency ${incomingReq.urgency} vs active urgency ${activeReq.urgency}.`
+    };
+  }
+
+  // RPC method to add a request in PENDING state
+  async addRequest(type, urgency) {
     const requestId = "REQ-" + Math.floor(1000 + Math.random() * 9000);
     const createdAt = Date.now();
-
-    // Create the request
     this.ctx.storage.sql.exec(
       "INSERT INTO requests (id, type, urgency, status, created_at) VALUES (?, ?, ?, 'PENDING', ?)",
       requestId,
@@ -174,58 +417,110 @@ export class NegotiationCoordinator extends DurableObject {
       urgency,
       createdAt
     );
+    return { success: true, requestId };
+  }
 
-    // Get all resources
-    const allResources = Array.from(this.ctx.storage.sql.exec("SELECT * FROM resources"));
-
-    // Find resources relevant to request type
-    // If request type is 'Trauma', we look at ICU Beds or Ventilators.
-    // For simplicity, let's map candidate resources:
-    // ICU Beds bid on 'Trauma' and 'ICU Bed' requests.
-    // Ventilator bids on 'Ventilator' or 'Trauma' (supportive).
-    // Staff bids on 'Staff' or 'Trauma'.
-    let candidates = [];
-    if (type === 'Trauma' || type === 'ICU Bed') {
-      candidates = allResources.filter(r => r.type === 'ICU Bed');
-    } else {
-      candidates = allResources.filter(r => r.type === type);
+  // RPC method to run negotiation for an existing request ID
+  async runNegotiation(requestId) {
+    // 1. Fetch request details
+    const reqRow = Array.from(
+      this.ctx.storage.sql.exec("SELECT * FROM requests WHERE id = ?", requestId)
+    )[0];
+    if (!reqRow) {
+      return { success: false, error: "Request not found" };
     }
+    const type = reqRow.type;
+    const urgency = reqRow.urgency;
+
+    // Set request status to NEGOTIATING
+    this.ctx.storage.sql.exec(
+      "UPDATE requests SET status = 'NEGOTIATING' WHERE id = ?",
+      requestId
+    );
+
+    // Clean previous bids and rounds for this request in case of re-negotiation
+    this.ctx.storage.sql.exec("DELETE FROM bids WHERE request_id = ?", requestId);
+    this.ctx.storage.sql.exec("DELETE FROM negotiation_rounds WHERE request_id = ?", requestId);
+
+    // 2. Retrieve scenario context
+    const scenarioRow = Array.from(this.ctx.storage.sql.exec("SELECT value FROM environment WHERE key = 'scenario_context'"))[0];
+    const scenarioContext = scenarioRow ? scenarioRow.value : "Standard Operations";
+
+    // 3. Synthesize weights using Gemini active loop
+    const weights = await this.getSynthesizedWeights(type, urgency, scenarioContext);
+    const w_urgency = weights.w_urgency;
+    const w_avail = weights.w_avail;
+    const w_dist = weights.w_dist;
+
+    // 4. Save weight decision log
+    this.ctx.storage.sql.exec(
+      "INSERT OR REPLACE INTO environment (key, value) VALUES ('weights', ?)",
+      JSON.stringify({ w_urgency, w_avail, w_dist, reason: weights.reason })
+    );
+
+    // 5. Select candidate resources of the correct type
+    const requestTypeMapping = {
+      'Trauma': ['Operating Room'],
+      'ICU Bed': ['ICU Bed'],
+      'Ventilator': ['Equipment'],
+      'Staff': ['Staff'],
+      'Operating Room': ['Operating Room'],
+      'ER Bay': ['Emergency Facility']
+    };
+
+    const targetTypes = requestTypeMapping[type] || [type];
+    const queryPlaceholders = targetTypes.map(() => "?").join(",");
+    const candidates = Array.from(
+      this.ctx.storage.sql.exec(
+        `SELECT * FROM resources WHERE type IN (${queryPlaceholders})`,
+        ...targetTypes
+      )
+    );
 
     if (candidates.length === 0) {
-      // Fallback: let all resources bid
-      candidates = allResources;
+      this.ctx.storage.sql.exec(
+        "UPDATE requests SET status = 'FAILED' WHERE id = ?",
+        requestId
+      );
+      return {
+        success: false,
+        requestId,
+        error: `No candidate resources found for request type: ${type}`
+      };
     }
 
-    // Parameters for bidding
-    const w_urgency = 0.4;
-    const w_avail = 0.4;
-    const w_dist = 0.2;
-
-    // Define availability scores by status
     const statusAvailability = {
-      'OPTIMUM': 1.0,
+      'STANDBY': 1.0,
       'AVAILABLE': 1.0,
-      'STANDBY': 0.8,
-      'RESERVED': 0.2,
-      'OCCUPIED': 0.1
+      'OPTIMUM': 0.9,
+      'RESERVED': 0.5,
+      'OCCUPIED': 0.2
     };
 
-    // Define distances from Core Mass
     const resourceDistances = {
-      'ICU-01': 5,
-      'ICU-02': 2,
-      'Vent-03': 10,
-      'Staff-A': 1
+      'ICU-01': 3,
+      'ICU-02': 5,
+      'ICU-03': 8,
+      'OR-01': 4,
+      'OR-02': 6,
+      'Staff-Nurse-A': 2,
+      'Staff-Nurse-B': 4,
+      'Staff-Surgeon-A': 5,
+      'Staff-Anesth-A': 6,
+      'Staff-ERDoc-A': 3,
+      'Vent-01': 2,
+      'Vent-02': 7,
+      'ER-Bay-01': 3
     };
 
-    // Bidding round execution
     let excludedResourceIds = [];
     let winningResource = null;
     let roundNum = 1;
-    let finalBids = [];
     let loopCount = 0;
+    let winningBid = null;
+    let preemptionDetails = null;
 
-    // We loop up to 5 times to prevent infinite negotiation rounds
+    // Loop up to 5 rounds to evaluate candidates
     while (roundNum <= 5 && loopCount < 10) {
       loopCount++;
       let activeBids = [];
@@ -237,8 +532,6 @@ export class NegotiationCoordinator extends DurableObject {
         const baseAvail = statusAvailability[res.status] || 0.5;
         const dist = resourceDistances[res.id] || 5;
 
-        // Calculate score
-        // score = (urgency / 100) * w_urgency * 10 + baseAvail * w_avail * 10 + (1 / dist) * w_dist * 10
         const score_avail = baseAvail * w_avail * 10;
         const score_dist = (1 / dist) * w_dist * 10;
         const score = parseFloat((score_urgency + score_avail + score_dist).toFixed(3));
@@ -254,6 +547,7 @@ export class NegotiationCoordinator extends DurableObject {
         activeBids.push({
           id: "BID-" + Math.floor(1000 + Math.random() * 9000),
           request_id: requestId,
+          round_num: roundNum,
           resource_id: res.id,
           score: score,
           breakdown_json: JSON.stringify(breakdown)
@@ -262,82 +556,263 @@ export class NegotiationCoordinator extends DurableObject {
 
       if (activeBids.length === 0) break;
 
-      // Sort bids by score descending
+      // Sort bids descending
       activeBids.sort((a, b) => b.score - a.score);
-      finalBids.push(...activeBids);
+
+      // Record calculated bids
+      for (const bid of activeBids) {
+        this.ctx.storage.sql.exec(
+          "INSERT INTO bids (id, request_id, round_num, resource_id, score, status, breakdown_json) VALUES (?, ?, ?, ?, ?, 'ACTIVE', ?)",
+          bid.id,
+          bid.request_id,
+          bid.round_num,
+          bid.resource_id,
+          bid.score,
+          bid.breakdown_json
+        );
+      }
 
       const topBid = activeBids[0];
       const candidateResource = candidates.find(c => c.id === topBid.resource_id);
 
-      // Perform DEPENDENCY CHECK
-      // Scenario Check: ICU-01 lacks staffing if Staff-A is not free
-      // For this demo, let's trigger a failure on ICU-01 to demonstrate counter-round negotiation.
-      // If ICU-01 wins and has roundNum === 1, force a dependency failure due to "staffing matrix collapse".
-      if (candidateResource.id === 'ICU-01' && roundNum === 1) {
+      // Evaluate dependencies
+      const deps = JSON.parse(candidateResource.dependencies_json || "[]");
+      let dependencyCheckFailed = false;
+      let bypassReason = "";
+      let preemptedLocks = [];
+
+      for (const depStr of deps) {
+        const [depType, depSubtype] = depStr.split(":");
+        const depResources = Array.from(
+          this.ctx.storage.sql.exec(
+            "SELECT * FROM resources WHERE type = ? AND subtype = ?",
+            depType,
+            depSubtype
+          )
+        );
+
+        let freeDep = depResources.find(r => r.status === 'STANDBY' || !r.allocated_to);
+
+        if (freeDep) {
+          preemptedLocks.push({
+            resourceId: freeDep.id,
+            preemption: false
+          });
+        } else {
+          // Attempt preemption
+          let bestPreemptCandidate = null;
+          let lowestUrgency = Infinity;
+          let occupiedRequest = null;
+
+          for (const occupiedDep of depResources) {
+            if (occupiedDep.allocated_to) {
+              const activeReqRow = Array.from(
+                this.ctx.storage.sql.exec(
+                  "SELECT * FROM requests WHERE id = ?",
+                  occupiedDep.allocated_to
+                )
+              )[0];
+              if (activeReqRow && activeReqRow.urgency < lowestUrgency) {
+                lowestUrgency = activeReqRow.urgency;
+                bestPreemptCandidate = occupiedDep;
+                occupiedRequest = activeReqRow;
+              }
+            }
+          }
+
+          if (bestPreemptCandidate && occupiedRequest) {
+            let preemptionApproved = false;
+            let mediationReason = "";
+            const urgencyDiff = urgency - occupiedRequest.urgency;
+
+            if (urgencyDiff > 0) {
+              if (urgencyDiff < 15) {
+                // Call Gemini to mediate ethical triage decision
+                const mediationResult = await this.mediatePreemption(
+                  { id: requestId, urgency, type },
+                  occupiedRequest,
+                  bestPreemptCandidate,
+                  scenarioContext
+                );
+                preemptionApproved = mediationResult.decision === "PREEMPT";
+                mediationReason = `Mediation: ${mediationResult.decision}. Reason: ${mediationResult.justification}`;
+              } else {
+                preemptionApproved = true;
+                mediationReason = `Automatic preemption: Urgency delta of ${urgencyDiff} points exceeds ethical limits.`;
+              }
+            } else {
+              preemptionApproved = false;
+              mediationReason = `Mediation Denied: Urgency score (${urgency}) does not exceed current occupant (${occupiedRequest.urgency}).`;
+            }
+
+            if (preemptionApproved) {
+              preemptedLocks.push({
+                resourceId: bestPreemptCandidate.id,
+                preemption: true,
+                preemptedRequestId: occupiedRequest.id,
+                justification: mediationReason
+              });
+            } else {
+              dependencyCheckFailed = true;
+              bypassReason = `Dependency ${depStr} is occupied by higher-priority request ${occupiedRequest.id}. ${mediationReason}`;
+              break;
+            }
+          } else {
+            dependencyCheckFailed = true;
+            bypassReason = `No resources registered for dependency ${depStr}.`;
+            break;
+          }
+        }
+      }
+
+      if (dependencyCheckFailed) {
+        // Log round details
+        this.ctx.storage.sql.exec(
+          "INSERT INTO negotiation_rounds (id, request_id, round_num, resource_id, bid_score, status, bypass_reason, timestamp) VALUES (?, ?, ?, ?, ?, 'BYPASSED', ?, ?)",
+          "RND-" + Math.floor(1000 + Math.random() * 9000),
+          requestId,
+          roundNum,
+          candidateResource.id,
+          topBid.score,
+          bypassReason,
+          Date.now()
+        );
+
+        // Update bid status to BYPASSED
+        this.ctx.storage.sql.exec(
+          "UPDATE bids SET status = 'BYPASSED' WHERE request_id = ? AND round_num = ? AND resource_id = ?",
+          requestId,
+          roundNum,
+          candidateResource.id
+        );
+
         excludedResourceIds.push(candidateResource.id);
         roundNum++;
         continue;
       }
 
-      // If no failure, we have our winner
+      // Found a candidate that satisfies dependencies
       winningResource = candidateResource;
+      winningBid = topBid;
+
+      this.ctx.storage.sql.exec(
+        "INSERT INTO negotiation_rounds (id, request_id, round_num, resource_id, bid_score, status, bypass_reason, timestamp) VALUES (?, ?, ?, ?, ?, 'WINNER', NULL, ?)",
+        "RND-" + Math.floor(1000 + Math.random() * 9000),
+        requestId,
+        roundNum,
+        winningResource.id,
+        winningBid.score,
+        Date.now()
+      );
+
+      // Update bid status to WINNER
+      this.ctx.storage.sql.exec(
+        "UPDATE bids SET status = 'WINNER' WHERE request_id = ? AND round_num = ? AND resource_id = ?",
+        requestId,
+        roundNum,
+        winningResource.id
+      );
+
+      // Lock resource and process preemptions
+      let preemptionSummary = [];
+      for (const lock of preemptedLocks) {
+        if (lock.preemption) {
+          // Free resources currently locked to preempted request
+          this.ctx.storage.sql.exec(
+            "UPDATE resources SET allocated_to = ? WHERE id = ?",
+            requestId,
+            lock.resourceId
+          );
+          this.ctx.storage.sql.exec(
+            "UPDATE requests SET status = 'PREEMPTED', allocated_resource_id = NULL WHERE id = ?",
+            lock.preemptedRequestId
+          );
+          
+          const otherResources = Array.from(
+            this.ctx.storage.sql.exec(
+              "SELECT id FROM resources WHERE allocated_to = ?",
+              lock.preemptedRequestId
+            )
+          );
+          for (const otherRes of otherResources) {
+            this.ctx.storage.sql.exec(
+              "UPDATE resources SET status = 'STANDBY', allocated_to = NULL WHERE id = ?",
+              otherRes.id
+            );
+          }
+
+          preemptionSummary.push({
+            resourceId: lock.resourceId,
+            preemptedRequestId: lock.preemptedRequestId,
+            justification: lock.justification
+          });
+        } else {
+          this.ctx.storage.sql.exec(
+            "UPDATE resources SET status = 'OCCUPIED', allocated_to = ? WHERE id = ?",
+            requestId,
+            lock.resourceId
+          );
+        }
+      }
+
+      this.ctx.storage.sql.exec(
+        "UPDATE resources SET status = 'OCCUPIED', allocated_to = ? WHERE id = ?",
+        requestId,
+        winningResource.id
+      );
+
+      preemptionDetails = preemptionSummary;
       break;
     }
 
-    // If we didn't find any candidate, fall back to first candidate
-    if (!winningResource && candidates.length > 0) {
-      winningResource = candidates[0];
-    }
-
-    // Save final bids to DO SQL
-    for (const bid of finalBids) {
+    if (!winningResource) {
       this.ctx.storage.sql.exec(
-        "INSERT INTO bids (id, request_id, resource_id, score, breakdown_json) VALUES (?, ?, ?, ?, ?)",
-        bid.id,
-        bid.request_id,
-        bid.resource_id,
-        bid.score,
-        bid.breakdown_json
+        "UPDATE requests SET status = 'FAILED' WHERE id = ?",
+        requestId
       );
+      return {
+        success: false,
+        requestId,
+        error: "All candidate resources failed dependency validation."
+      };
     }
 
-    // Create decision
-    const decisionId = "DEC-" + Math.floor(1000 + Math.random() * 9000);
-    const explanation = winningResource
-      ? `${winningResource.id} merged as the optimal host after ${roundNum > 1 ? 'Round ' + (roundNum - 1) + ' bypass. ' : ''}negotiation rounds. Score: ${finalBids.find(b => b.resource_id === winningResource.id)?.score}`
-      : "No optimal resource found.";
-
+    // Lock request
     this.ctx.storage.sql.exec(
-      "INSERT INTO decisions (id, request_id, winning_resource_id, round_num, explanation, created_at) VALUES (?, ?, ?, ?, ?, ?)",
-      decisionId,
-      requestId,
-      winningResource ? winningResource.id : null,
-      roundNum,
-      explanation,
-      createdAt
+      "UPDATE requests SET status = 'LOCKED', allocated_resource_id = ? WHERE id = ?",
+      winningResource.id,
+      requestId
     );
 
-    // Update resource state
-    if (winningResource) {
-      this.ctx.storage.sql.exec(
-        "UPDATE resources SET status = 'OCCUPIED' WHERE id = ?",
-        winningResource.id
-      );
-    }
+    // Save final decision
+    const decisionId = "DEC-" + Math.floor(1000 + Math.random() * 9000);
+    const defaultExplanation = `${winningResource.id} selected as winner in Round ${roundNum} (Score: ${winningBid.score}).`;
 
-    // Update request state
     this.ctx.storage.sql.exec(
-      "UPDATE requests SET status = 'LOCKED' WHERE id = ?",
-      requestId
+      "INSERT INTO decisions (id, request_id, winning_resource_id, round_num, explanation, downstream_impact_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+      decisionId,
+      requestId,
+      winningResource.id,
+      roundNum,
+      defaultExplanation,
+      JSON.stringify(preemptionDetails || []),
+      Date.now()
     );
 
     return {
       success: true,
       requestId,
       decisionId,
-      winning_resource_id: winningResource ? winningResource.id : null,
-      round_num: roundNum
+      winning_resource_id: winningResource.id,
+      round_num: roundNum,
+      preemptions: preemptionDetails
     };
+  }
+
+  // Combined add and negotiate for compatibility
+  async submitRequest(type, urgency) {
+    const addRes = await this.addRequest(type, urgency);
+    return await this.runNegotiation(addRes.requestId);
   }
 }
 
@@ -359,12 +834,45 @@ export default {
       });
     }
 
+    // Programmatic auto-seeding of local D1 database
+    try {
+      await env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS users (
+          id TEXT PRIMARY KEY,
+          username TEXT UNIQUE NOT NULL,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL
+        )
+      `).run();
+
+      await env.DB.prepare(`
+        CREATE TABLE IF NOT EXISTS audit_log (
+          id TEXT PRIMARY KEY,
+          user_id TEXT,
+          action TEXT NOT NULL,
+          target TEXT,
+          timestamp INTEGER NOT NULL
+        )
+      `).run();
+
+      const adminUser = await env.DB.prepare("SELECT id FROM users WHERE username = 'admin'").first();
+      if (!adminUser) {
+        await env.DB.prepare(`
+          INSERT OR REPLACE INTO users (id, username, password_hash, role) VALUES
+          ('user_admin_01', 'admin', '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9', 'admin'),
+          ('user_viewer_01', 'viewer', '65375049b9e4d7cad6c9ba286fdeb9394b28135a3e84136404cfccfdcc438894', 'viewer')
+        `).run();
+      }
+    } catch (dbErr) {
+      console.error("D1 auto-seeding check failed:", dbErr);
+    }
+
     // Get session
     const sessionUser = await verifySession(request.headers.get("Cookie"), secret);
 
     // Setup CORS headers
     const corsHeaders = {
-      "Access-Control-Allow-Origin": url.origin, // Allow credentials
+      "Access-Control-Allow-Origin": url.origin || "*", // Allow credentials or fallback
       "Access-Control-Allow-Credentials": "true",
       "Content-Type": "application/json"
     };
@@ -463,7 +971,51 @@ export default {
       }), { headers: corsHeaders });
     }
 
-    // Trigger Negotiation
+    // Add request to pending queue
+    if (url.pathname === "/api/queue/add" && request.method === "POST") {
+      if (!sessionUser || sessionUser.role !== "admin") {
+        return new Response(JSON.stringify({ error: "Unauthorized. Admin role required." }), {
+          status: 403,
+          headers: corsHeaders
+        });
+      }
+
+      try {
+        const { type, urgency } = await request.json();
+        const doStub = getNegotiationStub(env);
+        const result = await doStub.addRequest(type, parseInt(urgency));
+
+        await logAudit(sessionUser, "QUEUE_ADD", `Req: ${result.requestId}, Type: ${type}, Urgency: ${urgency}`);
+
+        return new Response(JSON.stringify(result), { headers: corsHeaders });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+      }
+    }
+
+    // Negotiate specific queued request
+    if (url.pathname === "/api/queue/negotiate" && request.method === "POST") {
+      if (!sessionUser || sessionUser.role !== "admin") {
+        return new Response(JSON.stringify({ error: "Unauthorized. Admin role required." }), {
+          status: 403,
+          headers: corsHeaders
+        });
+      }
+
+      try {
+        const { requestId } = await request.json();
+        const doStub = getNegotiationStub(env);
+        const decision = await doStub.runNegotiation(requestId);
+
+        await logAudit(sessionUser, "NEGOTIATE_TRIGGER", `Req: ${requestId}, Winner: ${decision.winning_resource_id}`);
+
+        return new Response(JSON.stringify(decision), { headers: corsHeaders });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+      }
+    }
+
+    // Trigger Negotiation immediately (creates and runs)
     if (url.pathname === "/api/negotiate" && request.method === "POST") {
       if (!sessionUser || sessionUser.role !== "admin") {
         return new Response(JSON.stringify({ error: "Unauthorized. Admin role required." }), {
@@ -480,6 +1032,72 @@ export default {
         await logAudit(sessionUser, "NEGOTIATE_TRIGGER", `Req: ${decision.requestId}, Winner: ${decision.winning_resource_id}`);
 
         return new Response(JSON.stringify(decision), { headers: corsHeaders });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+      }
+    }
+
+    // Set scenario context env variable
+    if (url.pathname === "/api/scenario" && request.method === "POST") {
+      if (!sessionUser || sessionUser.role !== "admin") {
+        return new Response(JSON.stringify({ error: "Unauthorized. Admin role required." }), {
+          status: 403,
+          headers: corsHeaders
+        });
+      }
+
+      try {
+        const { scenario } = await request.json();
+        const doStub = getNegotiationStub(env);
+        await doStub.setScenarioContext(scenario);
+
+        await logAudit(sessionUser, "SCENARIO_CHANGE", scenario);
+
+        return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+      }
+    }
+
+    // Add Resource Agent
+    if (url.pathname === "/api/resource/add" && request.method === "POST") {
+      if (!sessionUser || sessionUser.role !== "admin") {
+        return new Response(JSON.stringify({ error: "Unauthorized. Admin role required." }), {
+          status: 403,
+          headers: corsHeaders
+        });
+      }
+
+      try {
+        const resource = await request.json();
+        const doStub = getNegotiationStub(env);
+        await doStub.addResource(resource);
+
+        await logAudit(sessionUser, "RESOURCE_CREATE", `Agent: ${resource.id} (${resource.type}) added`);
+
+        return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
+      } catch (e) {
+        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+      }
+    }
+
+    // Release resources for request
+    if (url.pathname === "/api/queue/release" && request.method === "POST") {
+      if (!sessionUser || sessionUser.role !== "admin") {
+        return new Response(JSON.stringify({ error: "Unauthorized. Admin role required." }), {
+          status: 403,
+          headers: corsHeaders
+        });
+      }
+
+      try {
+        const { requestId } = await request.json();
+        const doStub = getNegotiationStub(env);
+        await doStub.releaseRequest(requestId);
+
+        await logAudit(sessionUser, "REQUEST_RELEASE", `Req: ${requestId} resolved, resources set standby`);
+
+        return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
       } catch (e) {
         return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
       }
@@ -528,31 +1146,45 @@ export default {
         });
       }
 
-      // If explanation exists and starts with cached narrative, return it
-      // (Unless it's just the default rule-based one and we want to try to override with Gemini if present)
-      if (decision.explanation && !decision.explanation.startsWith("DEC-")) {
-        // If it starts with the ID, it's just the default generated message we want to expand.
-        // If it's a rich description, return it!
-        if (decision.explanation.includes("merged as the optimal host") && decision.explanation.length > 80) {
-          return new Response(JSON.stringify({ explanation: decision.explanation }), { headers: corsHeaders });
-        }
+      if (decision.explanation && !decision.explanation.startsWith("DEC-") && decision.explanation.length > 80) {
+        return new Response(JSON.stringify({ explanation: decision.explanation }), { headers: corsHeaders });
       }
+
+      // Fetch state context
+      const doState = await doStub.getState();
+      const req = doState.requests.find(r => r.id === decision.request_id);
+      const winRes = doState.resources.find(r => r.id === decision.winning_resource_id);
+      const rounds = doState.negotiation_rounds.filter(r => r.request_id === decision.request_id);
+      
+      const scenarioContext = doState.env.scenario_context || "Standard Operations";
+      const weights = JSON.parse(doState.env.weights || "{}");
 
       // Generate narrative
       let explanationText = "";
 
       if (env.GEMINI_API_KEY) {
         try {
-          const prompt = `You are the explainability engine of an emergency resource allocation system.
-Analyze this allocation decision and generate a professional, concise, reassuring explanation (1-2 sentences) of why it was made, styled in claymorphic/morphic terminology.
+          const prompt = `You are the Explainability Engine of an emergency resource allocation system.
+Analyze this allocation decision and generate a professional, reassuring, clinical explanation (2-3 sentences) of why it was made.
 Decision Details:
 - Decision ID: ${decision.id}
-- Request ID: ${decision.request_id}
-- Winner: ${decision.winning_resource_id}
-- Round Number: ${decision.round_num}
-- Default explanation details: ${decision.explanation}
+- Request: ${req.id} (Type: ${req.type}, Urgency: ${req.urgency}/100)
+- Winning Resource: ${winRes ? winRes.name + ' (' + winRes.id + ')' : 'None'}
+- Negotiation Rounds: ${decision.round_num}
+- Environmental Scenario: "${scenarioContext}"
+- Weights used: Urgency=${weights.w_urgency}, Availability=${weights.w_avail}, Distance=${weights.w_dist} (Reason: ${weights.reason})
 
-Provide a plain text explanation suitable for a dashboard display.`;
+Bidding and Round History:
+${rounds.map(r => `- Round ${r.round_num}: Agent ${r.resource_id} bid score was ${r.bid_score}. Status: ${r.status}${r.bypass_reason ? '. Reason: ' + r.bypass_reason : ''}`).join("\n")}
+
+Downstream Preemptions/Impacts:
+${decision.downstream_impact_json && decision.downstream_impact_json !== '[]' ? JSON.stringify(JSON.parse(decision.downstream_impact_json), null, 2) : "None"}
+
+Please explain:
+1. Why the winning resource was chosen.
+2. Why any previous round candidates were bypassed (if any).
+3. The clinical reasoning for any preemption/displacement that occurred.
+Stylize it in a clear, authoritative, yet reassuring clinical tone. Provide plain text only.`;
 
           const geminiResponse = await fetch(
             `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${env.GEMINI_API_KEY}`,
@@ -576,11 +1208,12 @@ Provide a plain text explanation suitable for a dashboard display.`;
 
       // Fallback rule-based explanation
       if (!explanationText) {
-        if (decision.winning_resource_id === "ICU-02" && decision.round_num > 1) {
-          explanationText = "ICU-02 merged as the optimal host following the collapse of ICU-01's staffing matrix. The metamorphic alignment shows 98% compatibility with current trauma requirements.";
-        } else {
-          explanationText = `${decision.winning_resource_id} selected as the optimal host in Round ${decision.round_num} based on optimal capacity availability and core mass proximity parameters.`;
+        let preemptionNotice = "";
+        if (decision.downstream_impact_json && decision.downstream_impact_json !== '[]') {
+          const preempts = JSON.parse(decision.downstream_impact_json);
+          preemptionNotice = ` This allocation required preempting ${preempts.map(p => p.resourceId).join(", ")} from ${preempts.map(p => p.preemptedRequestId).join(", ")}.`;
         }
+        explanationText = `${decision.winning_resource_id} was selected as the optimal resource in Round ${decision.round_num} under "${scenarioContext}" parameters. Bidding weights utilized were Urgency: ${weights.w_urgency || 0.4}, Availability: ${weights.w_avail || 0.4}, Distance: ${weights.w_dist || 0.2}.${preemptionNotice}`;
       }
 
       // Cache explanation in DO
