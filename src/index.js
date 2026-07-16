@@ -19,8 +19,15 @@ async function signData(data, secret) {
     .join("");
 }
 
-// Helper to verify session cookies
-async function verifySession(cookieHeader, secret) {
+// Session lifetime; also used to derive a token's issue time from its expiry
+// so logout can revoke tokens without changing the cookie format.
+const SESSION_TTL_MS = 86400 * 1000;
+
+// Helper to verify session cookies. Checks the HMAC in constant time, then
+// confirms against D1 that the user still exists, hasn't been revoked since
+// the token was issued, and reads the CURRENT role from the database (so a
+// demotion takes effect immediately rather than at cookie expiry).
+async function verifySession(cookieHeader, secret, env) {
   if (!cookieHeader) return null;
   const cookies = {};
   cookieHeader.split(";").forEach(c => {
@@ -35,12 +42,28 @@ async function verifySession(cookieHeader, secret) {
   if (parts.length !== 4) return null;
 
   const [username, role, expires, sig] = parts;
-  if (Date.now() > parseInt(expires)) return null;
+  const expiresAt = parseInt(expires);
+  if (!Number.isFinite(expiresAt) || Date.now() > expiresAt) return null;
 
   const expectedSig = await signData(`${username}:${role}:${expires}`, secret);
-  if (sig !== expectedSig) return null;
+  if (!timingSafeEqual(sig, expectedSig)) return null;
 
-  return { username, role };
+  try {
+    const dbUser = await env.DB.prepare(
+      "SELECT role, session_revoked_at FROM users WHERE username = ?"
+    )
+      .bind(username)
+      .first();
+    if (!dbUser) return null;
+
+    const issuedAt = expiresAt - SESSION_TTL_MS;
+    if (dbUser.session_revoked_at && issuedAt < dbUser.session_revoked_at) return null;
+
+    return { username, role: dbUser.role };
+  } catch (err) {
+    console.error("Session DB check failed", err);
+    return null;
+  }
 }
 
 // Password hashing via PBKDF2 (SHA-256) with a per-user random salt.
@@ -113,6 +136,14 @@ function getNegotiationStub(env) {
   return env.NEGOTIATION.get(doId);
 }
 
+// Cryptographically random, collision-resistant IDs (96 bits of entropy).
+// Replaces the old Math.random() 4-digit IDs, which were guessable and could
+// silently collide on INSERT.
+function newId(prefix) {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return prefix + "-" + Array.from(bytes).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
 // Gemini endpoint (key travels in the x-goog-api-key header, never the URL).
 const GEMINI_MODEL_URL =
   "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent";
@@ -127,6 +158,44 @@ function sanitizeForPrompt(value, maxLen = 200) {
     .replace(/[<>{}]/g, "")
     .slice(0, maxLen)
     .trim();
+}
+
+// ---- Input validation helpers ----
+function isNonEmptyString(v, maxLen = 200) {
+  return typeof v === "string" && v.trim().length > 0 && v.length <= maxLen;
+}
+
+// Coerce to an integer urgency in [0, 100]; returns null if out of range.
+function toUrgency(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return null;
+  const i = Math.trunc(n);
+  return i >= 0 && i <= 100 ? i : null;
+}
+
+// Allowed resource lifecycle states (mirrors the DO's status handling).
+const VALID_RESOURCE_STATUSES = new Set(["STANDBY", "AVAILABLE", "OPTIMUM", "RESERVED", "OCCUPIED"]);
+
+// Validate the resource payload for /api/resource/add. Returns an error
+// string, or null when valid.
+function validateResource(res) {
+  if (!res || typeof res !== "object") return "Resource payload must be an object.";
+  if (!isNonEmptyString(res.id, 64)) return "Invalid resource id.";
+  if (!isNonEmptyString(res.type, 64)) return "Invalid resource type.";
+  if (!isNonEmptyString(res.subtype, 64)) return "Invalid resource subtype.";
+  if (!isNonEmptyString(res.name, 120)) return "Invalid resource name.";
+  if (!isNonEmptyString(res.location, 120)) return "Invalid resource location.";
+  if (!VALID_RESOURCE_STATUSES.has(res.status)) return "Invalid resource status.";
+  if (res.dependencies_json !== undefined) {
+    try {
+      const deps = JSON.parse(res.dependencies_json);
+      if (!Array.isArray(deps)) return "dependencies_json must be a JSON array.";
+      if (deps.some(d => typeof d !== "string")) return "dependencies_json entries must be strings.";
+    } catch {
+      return "dependencies_json must be valid JSON.";
+    }
+  }
+  return null;
 }
 
 // ----------------- Durable Object -----------------
@@ -521,7 +590,7 @@ Answer rules:
 
   // RPC method to add a request in PENDING state
   async addRequest(type, urgency) {
-    const requestId = "REQ-" + Math.floor(1000 + Math.random() * 9000);
+    const requestId = newId("REQ");
     const createdAt = Date.now();
     this.ctx.storage.sql.exec(
       "INSERT INTO requests (id, type, urgency, status, created_at) VALUES (?, ?, ?, 'PENDING', ?)",
@@ -658,7 +727,7 @@ Answer rules:
         };
 
         activeBids.push({
-          id: "BID-" + Math.floor(1000 + Math.random() * 9000),
+          id: newId("BID"),
           request_id: requestId,
           round_num: roundNum,
           resource_id: res.id,
@@ -785,7 +854,7 @@ Answer rules:
         // Log round details
         this.ctx.storage.sql.exec(
           "INSERT INTO negotiation_rounds (id, request_id, round_num, resource_id, bid_score, status, bypass_reason, timestamp) VALUES (?, ?, ?, ?, ?, 'BYPASSED', ?, ?)",
-          "RND-" + Math.floor(1000 + Math.random() * 9000),
+          newId("RND"),
           requestId,
           roundNum,
           candidateResource.id,
@@ -813,7 +882,7 @@ Answer rules:
 
       this.ctx.storage.sql.exec(
         "INSERT INTO negotiation_rounds (id, request_id, round_num, resource_id, bid_score, status, bypass_reason, timestamp) VALUES (?, ?, ?, ?, ?, 'WINNER', NULL, ?)",
-        "RND-" + Math.floor(1000 + Math.random() * 9000),
+        newId("RND"),
         requestId,
         roundNum,
         winningResource.id,
@@ -901,7 +970,7 @@ Answer rules:
     );
 
     // Save final decision
-    const decisionId = "DEC-" + Math.floor(1000 + Math.random() * 9000);
+    const decisionId = newId("DEC");
     const defaultExplanation = `${winningResource.id} selected as winner in Round ${roundNum} (Score: ${winningBid.score}).`;
 
     this.ctx.storage.sql.exec(
@@ -979,9 +1048,17 @@ export default {
           id TEXT PRIMARY KEY,
           username TEXT UNIQUE NOT NULL,
           password_hash TEXT NOT NULL,
-          role TEXT NOT NULL
+          role TEXT NOT NULL,
+          session_revoked_at INTEGER DEFAULT 0
         )
       `).run();
+
+      // Migrate pre-existing users tables that lack the revocation column.
+      try {
+        await env.DB.prepare("ALTER TABLE users ADD COLUMN session_revoked_at INTEGER DEFAULT 0").run();
+      } catch (alterErr) {
+        // Column already exists — expected on every request after the first.
+      }
 
       await env.DB.prepare(`
         CREATE TABLE IF NOT EXISTS audit_log (
@@ -1020,22 +1097,29 @@ export default {
     }
 
     // Get session
-    const sessionUser = await verifySession(request.headers.get("Cookie"), secret);
+    const sessionUser = await verifySession(request.headers.get("Cookie"), secret, env);
 
-    // Setup CORS headers (only granted to allowlisted origins).
+    // Setup CORS + security headers (CORS only granted to allowlisted origins).
     const corsHeaders = {
       "Content-Type": "application/json",
-      "Vary": "Origin"
+      "Vary": "Origin",
+      "X-Content-Type-Options": "nosniff",
+      "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+      "Cache-Control": "no-store"
     };
     if (allowOrigin) {
       corsHeaders["Access-Control-Allow-Origin"] = allowOrigin;
       corsHeaders["Access-Control-Allow-Credentials"] = "true";
     }
 
+    // Generic 400 helper — keeps internal error details out of responses.
+    const badRequest = (msg) =>
+      new Response(JSON.stringify({ error: msg }), { status: 400, headers: corsHeaders });
+
     // Helper to log audit actions
     const logAudit = async (user, action, target) => {
       try {
-        const id = "AUD-" + Math.floor(100000 + Math.random() * 900000);
+        const id = newId("AUD");
         const username = user ? user.username : "guest";
         await env.DB.prepare(
           "INSERT INTO audit_log (id, user_id, action, target, timestamp) VALUES (?, ?, ?, ?, ?)"
@@ -1125,15 +1209,24 @@ export default {
       }
     }
 
-    // Auth Logout
-    if (url.pathname === "/api/auth/logout") {
+    // Auth Logout (POST only — it changes server state and is audited)
+    if (url.pathname === "/api/auth/logout" && request.method === "POST") {
       if (sessionUser) {
+        // Server-side revocation: invalidate every token issued to this user
+        // before now, so the session is dead even if the cookie was stolen.
+        try {
+          await env.DB.prepare("UPDATE users SET session_revoked_at = ? WHERE username = ?")
+            .bind(Date.now(), sessionUser.username)
+            .run();
+        } catch (err) {
+          console.error("Session revocation failed", err);
+        }
         await logAudit(sessionUser, "USER_LOGOUT", sessionUser.username);
       }
       return new Response(JSON.stringify({ success: true }), {
         headers: {
           ...corsHeaders,
-          "Set-Cookie": `session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
+          "Set-Cookie": `session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`
         }
       });
     }
@@ -1180,14 +1273,19 @@ export default {
 
       try {
         const { type, urgency } = await request.json();
+        const validUrgency = toUrgency(urgency);
+        if (!isNonEmptyString(type, 60) || validUrgency === null) {
+          return badRequest("Invalid 'type' or 'urgency' (integer 0-100 required).");
+        }
         const doStub = getNegotiationStub(env);
-        const result = await doStub.addRequest(type, parseInt(urgency));
+        const result = await doStub.addRequest(type, validUrgency);
 
-        await logAudit(sessionUser, "QUEUE_ADD", `Req: ${result.requestId}, Type: ${type}, Urgency: ${urgency}`);
+        await logAudit(sessionUser, "QUEUE_ADD", `Req: ${result.requestId}, Type: ${type}, Urgency: ${validUrgency}`);
 
         return new Response(JSON.stringify(result), { headers: corsHeaders });
       } catch (e) {
-        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+        console.error("queue/add error", e);
+        return badRequest("Malformed request.");
       }
     }
 
@@ -1202,6 +1300,9 @@ export default {
 
       try {
         const { requestId } = await request.json();
+        if (!isNonEmptyString(requestId, 64)) {
+          return badRequest("Invalid 'requestId'.");
+        }
         const doStub = getNegotiationStub(env);
         const decision = await doStub.runNegotiation(requestId);
 
@@ -1209,7 +1310,8 @@ export default {
 
         return new Response(JSON.stringify(decision), { headers: corsHeaders });
       } catch (e) {
-        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+        console.error("queue/negotiate error", e);
+        return badRequest("Malformed request.");
       }
     }
 
@@ -1224,14 +1326,19 @@ export default {
 
       try {
         const { type, urgency } = await request.json();
+        const validUrgency = toUrgency(urgency);
+        if (!isNonEmptyString(type, 60) || validUrgency === null) {
+          return badRequest("Invalid 'type' or 'urgency' (integer 0-100 required).");
+        }
         const doStub = getNegotiationStub(env);
-        const decision = await doStub.submitRequest(type, parseInt(urgency));
+        const decision = await doStub.submitRequest(type, validUrgency);
 
         await logAudit(sessionUser, "NEGOTIATE_TRIGGER", `Req: ${decision.requestId}, Winner: ${decision.winning_resource_id}`);
 
         return new Response(JSON.stringify(decision), { headers: corsHeaders });
       } catch (e) {
-        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+        console.error("negotiate error", e);
+        return badRequest("Malformed request.");
       }
     }
 
@@ -1246,6 +1353,9 @@ export default {
 
       try {
         const { scenario } = await request.json();
+        if (!isNonEmptyString(scenario, 500)) {
+          return badRequest("Invalid 'scenario'.");
+        }
         const doStub = getNegotiationStub(env);
         await doStub.setScenarioContext(scenario);
 
@@ -1253,7 +1363,8 @@ export default {
 
         return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
       } catch (e) {
-        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+        console.error("scenario error", e);
+        return badRequest("Malformed request.");
       }
     }
 
@@ -1268,6 +1379,10 @@ export default {
 
       try {
         const resource = await request.json();
+        const validationError = validateResource(resource);
+        if (validationError) {
+          return badRequest(validationError);
+        }
         const doStub = getNegotiationStub(env);
         await doStub.addResource(resource);
 
@@ -1275,7 +1390,8 @@ export default {
 
         return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
       } catch (e) {
-        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+        console.error("resource/add error", e);
+        return badRequest("Malformed request.");
       }
     }
 
@@ -1290,6 +1406,9 @@ export default {
 
       try {
         const { requestId } = await request.json();
+        if (!isNonEmptyString(requestId, 64)) {
+          return badRequest("Invalid 'requestId'.");
+        }
         const doStub = getNegotiationStub(env);
         await doStub.releaseRequest(requestId);
 
@@ -1297,7 +1416,8 @@ export default {
 
         return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
       } catch (e) {
-        return new Response(JSON.stringify({ error: e.message }), { status: 400, headers: corsHeaders });
+        console.error("queue/release error", e);
+        return badRequest("Malformed request.");
       }
     }
 
@@ -1313,14 +1433,9 @@ export default {
       const doStub = getNegotiationStub(env);
       await doStub.resetScenario();
 
-      // Clear D1 Audit Log
-      try {
-        await env.DB.prepare("DELETE FROM audit_log").run();
-      } catch (e) {
-        console.error(e);
-      }
-
-      await logAudit(sessionUser, "SCENARIO_RESET", "Global state reseeded");
+      // The audit log is append-only and intentionally NOT cleared here, so a
+      // reset cannot be used to erase the trail. The reset itself is recorded.
+      await logAudit(sessionUser, "SCENARIO_RESET", "Global state reseeded (audit log preserved)");
 
       return new Response(JSON.stringify({ success: true }), { headers: corsHeaders });
     }

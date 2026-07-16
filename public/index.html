@@ -650,7 +650,7 @@
 
     async function trySetRole(role) {
       if (role === 'viewer') {
-        await fetch("/api/auth/logout");
+        await fetch("/api/auth/logout", { method: "POST" });
         setRoleUI("viewer");
       } else {
         if (currentRole !== 'admin') {
