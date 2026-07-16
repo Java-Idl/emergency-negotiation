@@ -28,6 +28,12 @@ npm install
 ```
 
 ```bash
+cp .dev.vars.example .dev.vars
+```
+
+Edit `.dev.vars` and set `SECRET` (any long random string, e.g. `openssl rand -hex 32`) and `ADMIN_PASSWORD` (your choice of admin password). Both are required — the Worker refuses requests without `SECRET`.
+
+```bash
 npm run seed:local
 ```
 
@@ -35,19 +41,13 @@ npm run seed:local
 npm run dev
 ```
 
-Then open **http://localhost:8787** and log in as **`admin`** / **`admin123`**.
+Then open **http://localhost:8787** and log in as **`admin`** with the `ADMIN_PASSWORD` you set.
 
-- `npm run seed:local` seeds the local D1 database with the `users` schema and two accounts (`admin`/`admin123`, `viewer`/`viewer123`).
+- `npm run seed:local` creates the `users` and `audit_log` tables in the local D1 database. No credentials are seeded; the `admin` account is bootstrapped on first request from `ADMIN_PASSWORD`.
 - `npm run dev` starts Wrangler's local dev server (local SQLite simulation for both D1 and the Durable Object).
 - No `GEMINI_API_KEY` and no Cloudflare login are needed for local dev — the app runs fully offline using deterministic negotiation rules.
 
 ## Optional: enable the Gemini LLM loops
-
-Copy the example env file and add your key:
-
-```bash
-cp .dev.vars.example .dev.vars
-```
 
 Edit `.dev.vars` and set:
 
@@ -63,10 +63,10 @@ Wrangler loads `.dev.vars` automatically on `npm run dev`. If the key is missing
 .
 ├── src/index.js        # Worker gateway (fetch handler) + NegotiationCoordinator Durable Object
 ├── public/index.html   # Single-file web UI (dashboard, network canvas, queue board)
-├── schema.sql          # D1 cold-data schema + seed users (admin, viewer)
+├── schema.sql          # D1 cold-data schema (users, audit_log)
 ├── wrangler.toml       # Worker config: D1, Durable Object, and assets bindings
 ├── package.json        # npm scripts
-├── .dev.vars.example   # Template for local secrets (GEMINI_API_KEY)
+├── .dev.vars.example   # Template for local secrets (SECRET, ADMIN_PASSWORD, GEMINI_API_KEY)
 ├── DOCUMENTATION.md    # Full API reference + dev-build security audit
 └── README.md
 ```
@@ -119,18 +119,15 @@ All mutating endpoints require an active `admin` session cookie. Full request/re
 
 ## Verify it works
 
-1. Log in as **`admin`** / **`admin123`**.
+1. Log in as **`admin`** with the password from `ADMIN_PASSWORD`.
 2. Click **ADD EMERGENCY** and allocate an **ICU Bed**.
 3. Watch the negotiation complete — node statuses update and the request shows as **LOCKED** on the Queue Board.
 4. Click **RELEASE** next to the request.
 5. The request is marked `RESOLVED` and all occupied nodes revert to `STANDBY` in real time.
 
-## Login credentials (seeded)
+## Login credentials
 
-| Username | Password | Role |
-| :--- | :--- | :--- |
-| `admin` | `admin123` | Orchestrator (full control) |
-| `viewer` | `viewer123` | Read-only |
+No credentials are hardcoded or seeded. The `admin` account (role: orchestrator, full control) is created automatically on first request from the `ADMIN_PASSWORD` secret. Additional users (e.g. read-only `viewer` accounts) must be inserted into the D1 `users` table manually with a SHA-256 password hash.
 
 ## Remote deployment (optional)
 

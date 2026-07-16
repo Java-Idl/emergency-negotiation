@@ -230,9 +230,10 @@ As a development prototype, several security protocols have been intentionally s
 | Vulnerability Type | Description & Dev Implementation | Staging/Production Remedy |
 | :--- | :--- | :--- |
 | **Plaintext Local Secrets** | Local Gemini API keys are stored in plaintext in the `.dev.vars` file in the project root. | Transition to secret binding variables managed in encrypted environments (e.g. `wrangler secret put`). |
-| **Weak Session Token Signing** | Cookies are signed using a default fallback HMAC secret (`"emergency-negotiation-secret-987"`). | Inject a random, unique cryptographic key (`env.SECRET`) in production. |
+| **Weak Session Token Signing** | ✅ Fixed: there is no fallback secret. The Worker fails closed (HTTP 500) unless `env.SECRET` is configured. | Set a random, unique key via `wrangler secret put SECRET`. |
 | **Lack of CSRF Protection** | The application does not use Anti-CSRF tokens for state-modifying requests (e.g. `/api/negotiate`). | Implement `state` validation tokens or strict SameSite cookies to block cross-site request forgery. |
 | **No Rate Limiting** | Endpoints hitting the Gemini API (`/api/explain`, `/api/negotiate`) have no rate limits. | Implement Cloudflare Rate Limiting rules to protect API budgets from denial-of-service/billing spikes. |
-| **Weak Password Hashing** | User passwords are encrypted with a simple SHA-256 hash. | Transition D1 user storage to use a modern key-derivation function (e.g., `bcrypt` or `PBKDF2`). |
+| **Weak Password Hashing** | ✅ Fixed: passwords are hashed with PBKDF2-SHA256 (100k iterations) and a per-user random salt, verified in constant time. Stored as `pbkdf2$<iter>$<salt>$<hash>`. | — |
+| **Stored XSS in Frontend** | ✅ Fixed: all untrusted values (resource names, request types, audit targets) are escaped via `escapeHtml()` before HTML interpolation; a Content-Security-Policy and `X-Content-Type-Options`/`X-Frame-Options`/`Referrer-Policy` headers are sent with all assets. | Add a build step to drop the CDN Tailwind so `script-src` can remove `'unsafe-inline'`/`'unsafe-eval'`. |
 | **Broad CORS Settings** | The Worker echoes incoming `Origin` headers to facilitate dev builds across localhost ports. | Restrict `Access-Control-Allow-Origin` to the specific hospital domain. |
 | **Read-All Database Explorer** | The UI contains a raw DB Explorer showing all tables. | Limit access to the Explorer to super-administrators, and sanitize sensitive user tables before outputting. |

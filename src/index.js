@@ -43,13 +43,68 @@ async function verifySession(cookieHeader, secret) {
   return { username, role };
 }
 
-// Helper to hash password (SHA-256)
-async function hashPassword(password) {
+// Password hashing via PBKDF2 (SHA-256) with a per-user random salt.
+// Stored format: "pbkdf2$<iterations>$<salt_hex>$<hash_hex>" — self-describing
+// so the parameters travel with the hash and can be upgraded over time.
+const PBKDF2_ITERATIONS = 100000;
+
+function bufToHex(buf) {
+  return Array.from(buf).map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+function hexToBuf(hex) {
+  const arr = new Uint8Array(hex.length / 2);
+  for (let i = 0; i < arr.length; i++) {
+    arr[i] = parseInt(hex.substr(i * 2, 2), 16);
+  }
+  return arr;
+}
+
+async function deriveBitsHex(password, salt, iterations) {
   const encoder = new TextEncoder();
-  const hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(password));
-  return Array.from(new Uint8Array(hashBuffer))
-    .map(b => b.toString(16).padStart(2, "0"))
-    .join("");
+  const keyMaterial = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    { name: "PBKDF2" },
+    false,
+    ["deriveBits"]
+  );
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
+    keyMaterial,
+    256
+  );
+  return bufToHex(new Uint8Array(bits));
+}
+
+// Produce a fresh salted hash for storing a new/updated password.
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hashHex = await deriveBitsHex(password, salt, PBKDF2_ITERATIONS);
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${bufToHex(salt)}$${hashHex}`;
+}
+
+// Constant-time comparison to avoid leaking match progress via timing.
+function timingSafeEqual(a, b) {
+  if (a.length !== b.length) return false;
+  let mismatch = 0;
+  for (let i = 0; i < a.length; i++) {
+    mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return mismatch === 0;
+}
+
+// Verify a password against a stored "pbkdf2$..." hash.
+async function verifyPassword(password, stored) {
+  if (typeof stored !== "string" || !stored.startsWith("pbkdf2$")) return false;
+  const parts = stored.split("$");
+  if (parts.length !== 4) return false;
+  const iterations = parseInt(parts[1], 10);
+  if (!Number.isFinite(iterations) || iterations <= 0) return false;
+  const salt = hexToBuf(parts[2]);
+  const expectedHex = parts[3];
+  const actualHex = await deriveBitsHex(password, salt, iterations);
+  return timingSafeEqual(actualHex, expectedHex);
 }
 
 // Helper to get Durable Object stub
@@ -845,7 +900,17 @@ Answer rules:
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const secret = env.SECRET || "emergency-negotiation-secret-987";
+
+    // Fail closed if the session-signing secret is not configured.
+    // Set it via `wrangler secret put SECRET` (production) or .dev.vars (local).
+    const secret = env.SECRET;
+    if (!secret) {
+      console.error("SECRET is not configured. Refusing to serve requests.");
+      return new Response(JSON.stringify({ error: "Server misconfigured" }), {
+        status: 500,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
 
     // Handle CORS preflight
     if (request.method === "OPTIONS") {
@@ -880,13 +945,18 @@ export default {
         )
       `).run();
 
-      const adminUser = await env.DB.prepare("SELECT id FROM users WHERE username = 'admin'").first();
-      if (!adminUser) {
-        await env.DB.prepare(`
-          INSERT OR REPLACE INTO users (id, username, password_hash, role) VALUES
-          ('user_admin_01', 'admin', '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9', 'admin'),
-          ('user_viewer_01', 'viewer', '65375049b9e4d7cad6c9ba286fdeb9394b28135a3e84136404cfccfdcc438894', 'viewer')
-        `).run();
+      // Bootstrap the admin account only from a secret, never from hardcoded
+      // credentials. Set via `wrangler secret put ADMIN_PASSWORD` or .dev.vars.
+      if (env.ADMIN_PASSWORD) {
+        const adminUser = await env.DB.prepare("SELECT id FROM users WHERE username = 'admin'").first();
+        if (!adminUser) {
+          const adminHash = await hashPassword(env.ADMIN_PASSWORD);
+          await env.DB.prepare(
+            "INSERT INTO users (id, username, password_hash, role) VALUES (?, 'admin', ?, 'admin')"
+          )
+            .bind(crypto.randomUUID(), adminHash)
+            .run();
+        }
       }
     } catch (dbErr) {
       console.error("D1 auto-seeding check failed:", dbErr);
@@ -923,14 +993,13 @@ export default {
     if (url.pathname === "/api/auth/login" && request.method === "POST") {
       try {
         const { username, password } = await request.json();
-        const hash = await hashPassword(password);
 
         // Fetch user from D1
         const dbUser = await env.DB.prepare("SELECT * FROM users WHERE username = ?")
           .bind(username)
           .first();
 
-        if (dbUser && dbUser.password_hash === hash) {
+        if (dbUser && await verifyPassword(password, dbUser.password_hash)) {
           const expires = Date.now() + 86400 * 1000;
           const dataToSign = `${username}:${dbUser.role}:${expires}`;
           const sig = await signData(dataToSign, secret);
@@ -1255,7 +1324,40 @@ Stylize it in a clear, authoritative, yet reassuring clinical tone. Provide plai
       return new Response(JSON.stringify({ explanation: explanationText }), { headers: corsHeaders });
     }
 
-    // Serve static assets via the ASSETS binding
-    return env.ASSETS.fetch(request);
+    // Serve static assets via the ASSETS binding, with security headers.
+    const assetResponse = await env.ASSETS.fetch(request);
+    const securedHeaders = new Headers(assetResponse.headers);
+
+    // Content-Security-Policy. Note: the frontend loads Tailwind from a CDN
+    // (which requires 'unsafe-eval') and uses inline <script>/<style> blocks
+    // (which require 'unsafe-inline'), so script-src cannot be fully locked
+    // down without a build step. This CSP is defense-in-depth: it still blocks
+    // plugin/object embedding, framing (clickjacking), <base> hijacking, and
+    // restricts where scripts/styles/fonts/images and network calls may go.
+    // The real XSS mitigation is output escaping in the frontend.
+    securedHeaders.set(
+      "Content-Security-Policy",
+      [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "font-src 'self' https://fonts.gstatic.com",
+        "img-src 'self' data:",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'none'"
+      ].join("; ")
+    );
+    securedHeaders.set("X-Content-Type-Options", "nosniff");
+    securedHeaders.set("X-Frame-Options", "DENY");
+    securedHeaders.set("Referrer-Policy", "strict-origin-when-cross-origin");
+
+    return new Response(assetResponse.body, {
+      status: assetResponse.status,
+      statusText: assetResponse.statusText,
+      headers: securedHeaders
+    });
   }
 }
