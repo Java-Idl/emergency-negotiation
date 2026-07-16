@@ -912,16 +912,28 @@ export default {
       });
     }
 
+    // CORS: only echo the Origin when it is same-origin or an approved dev
+    // host. Never send a wildcard together with credentials.
+    const requestOrigin = request.headers.get("Origin");
+    const allowedOrigins = new Set([
+      url.origin,
+      "http://localhost:8787",
+      "http://127.0.0.1:8787"
+    ]);
+    const allowOrigin = requestOrigin && allowedOrigins.has(requestOrigin) ? requestOrigin : null;
+
     // Handle CORS preflight
     if (request.method === "OPTIONS") {
-      return new Response(null, {
-        headers: {
-          "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-          "Access-Control-Allow-Headers": "Content-Type, Cookie",
-          "Access-Control-Allow-Credentials": "true"
-        }
-      });
+      const headers = {
+        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+        "Access-Control-Allow-Headers": "Content-Type",
+        "Vary": "Origin"
+      };
+      if (allowOrigin) {
+        headers["Access-Control-Allow-Origin"] = allowOrigin;
+        headers["Access-Control-Allow-Credentials"] = "true";
+      }
+      return new Response(null, { headers });
     }
 
     // Programmatic auto-seeding of local D1 database
@@ -965,12 +977,15 @@ export default {
     // Get session
     const sessionUser = await verifySession(request.headers.get("Cookie"), secret);
 
-    // Setup CORS headers
+    // Setup CORS headers (only granted to allowlisted origins).
     const corsHeaders = {
-      "Access-Control-Allow-Origin": url.origin || "*", // Allow credentials or fallback
-      "Access-Control-Allow-Credentials": "true",
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      "Vary": "Origin"
     };
+    if (allowOrigin) {
+      corsHeaders["Access-Control-Allow-Origin"] = allowOrigin;
+      corsHeaders["Access-Control-Allow-Credentials"] = "true";
+    }
 
     // Helper to log audit actions
     const logAudit = async (user, action, target) => {
@@ -1050,13 +1065,16 @@ export default {
       const doStub = getNegotiationStub(env);
       const doState = await doStub.getState();
 
-      // Retrieve audit logs from D1
+      // Audit logs contain usernames and actions (sensitive) — only expose
+      // them to an authenticated admin. Anonymous viewers get an empty list.
       let auditLogs = [];
-      try {
-        const { results } = await env.DB.prepare("SELECT * FROM audit_log ORDER BY timestamp DESC LIMIT 20").all();
-        auditLogs = results || [];
-      } catch (err) {
-        console.error("Failed to read audit logs from D1", err);
+      if (sessionUser && sessionUser.role === "admin") {
+        try {
+          const { results } = await env.DB.prepare("SELECT * FROM audit_log ORDER BY timestamp DESC LIMIT 20").all();
+          auditLogs = results || [];
+        } catch (err) {
+          console.error("Failed to read audit logs from D1", err);
+        }
       }
 
       return new Response(JSON.stringify({
@@ -1242,6 +1260,16 @@ export default {
 
       if (decision.explanation && !decision.explanation.startsWith("DEC-") && decision.explanation.length > 80) {
         return new Response(JSON.stringify({ explanation: decision.explanation }), { headers: corsHeaders });
+      }
+
+      // Generating a fresh explanation calls the paid Gemini API. Restrict
+      // that path to authenticated users to prevent anonymous cost
+      // amplification / DoS; anonymous callers get the stored baseline.
+      if (!sessionUser) {
+        return new Response(
+          JSON.stringify({ explanation: decision.explanation || "" }),
+          { headers: corsHeaders }
+        );
       }
 
       // Fetch state context
