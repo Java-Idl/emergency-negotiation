@@ -283,6 +283,11 @@ export class NegotiationCoordinator extends DurableObject {
   async getSynthesizedWeights(type, urgency, scenarioContext) {
     const defaultWeights = { w_urgency: 0.4, w_avail: 0.4, w_dist: 0.2, reason: "Default baseline weights." };
     if (!this.env || !this.env.GEMINI_API_KEY) {
+      console.warn("⚠️ [Gemini API] GEMINI_API_KEY is not defined. Using default weights fallback.");
+      return defaultWeights;
+    }
+    if (this.env.GEMINI_API_KEY.includes("YourActualGeminiKeyHere") || this.env.GEMINI_API_KEY.trim() === "") {
+      console.warn("⚠️ [Gemini API] GEMINI_API_KEY is still set to placeholder/empty. Please update .dev.vars with a valid key.");
       return defaultWeights;
     }
 
@@ -300,7 +305,8 @@ Analyze the scenario and incoming request, and determine the optimal weights (w_
 Rules:
 1. The weights must be positive floats.
 2. The weights must sum to exactly 1.0.
-3. Provide your output with no markdown formatting: text explaining the clinical/operational justification"}
+3. Provide your output strictly as a JSON object, with no markdown formatting:
+{"w_urgency": float, "w_avail": float, "w_dist": float, "reason": "text explaining the clinical/operational justification"}
 
 Examples:
 - In gridlock/severe traffic, increase w_dist (distance weight) to prioritize nearby resources.
@@ -322,30 +328,45 @@ Examples:
         const data = await response.json();
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
         const cleaned = text.replace(/^```json/, "").replace(/^```/, "").replace(/```$/, "").trim();
-        const parsed = JSON.parse(cleaned);
-        if (typeof parsed.w_urgency === "number" && typeof parsed.w_avail === "number" && typeof parsed.w_dist === "number") {
-          const sum = parsed.w_urgency + parsed.w_avail + parsed.w_dist;
-          return {
-            w_urgency: parsed.w_urgency / sum,
-            w_avail: parsed.w_avail / sum,
-            w_dist: parsed.w_dist / sum,
-            reason: parsed.reason || "AI synthesized weights."
-          };
+        try {
+          const parsed = JSON.parse(cleaned);
+          if (typeof parsed.w_urgency === "number" && typeof parsed.w_avail === "number" && typeof parsed.w_dist === "number") {
+            const sum = parsed.w_urgency + parsed.w_avail + parsed.w_dist;
+            console.log("✅ [Gemini API] Weights synthesized successfully:", parsed);
+            return {
+              w_urgency: parsed.w_urgency / sum,
+              w_avail: parsed.w_avail / sum,
+              w_dist: parsed.w_dist / sum,
+              reason: parsed.reason || "AI synthesized weights."
+            };
+          }
+        } catch (jsonErr) {
+          console.error("❌ [Gemini API] Failed to parse synthesized weights JSON from response:", cleaned, jsonErr);
         }
+      } else {
+        const errorText = await response.text();
+        console.error(`❌ [Gemini API] Error response (HTTP ${response.status}):`, errorText);
       }
     } catch (err) {
-      console.error("Failed to synthesize weights with Gemini", err);
+      console.error("❌ [Gemini API] Exception in getSynthesizedWeights:", err);
     }
     return defaultWeights;
   }
 
   // Active loop: clinical preemption triage mediation using Gemini
   async mediatePreemption(incomingReq, activeReq, resource, scenarioContext) {
+    const fallbackResponse = {
+      decision: incomingReq.urgency > activeReq.urgency ? "PREEMPT" : "DENY",
+      justification: `Fallback math comparison: incoming urgency ${incomingReq.urgency} vs active urgency ${activeReq.urgency}.`
+    };
+
     if (!this.env || !this.env.GEMINI_API_KEY) {
-      return {
-        decision: incomingReq.urgency > activeReq.urgency ? "PREEMPT" : "DENY",
-        justification: `Fallback math comparison: incoming urgency ${incomingReq.urgency} vs active urgency ${activeReq.urgency}.`
-      };
+      console.warn("⚠️ [Gemini API] GEMINI_API_KEY is not defined. Using default preemption fallback.");
+      return fallbackResponse;
+    }
+    if (this.env.GEMINI_API_KEY.includes("YourActualGeminiKeyHere") || this.env.GEMINI_API_KEY.trim() === "") {
+      console.warn("⚠️ [Gemini API] GEMINI_API_KEY is still set to placeholder/empty. Using default preemption fallback.");
+      return fallbackResponse;
     }
 
     try {
@@ -387,22 +408,27 @@ Answer rules:
         const data = await response.json();
         const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
         const cleaned = text.replace(/^```json/, "").replace(/^```/, "").replace(/```$/, "").trim();
-        const parsed = JSON.parse(cleaned);
-        if (parsed.decision === "PREEMPT" || parsed.decision === "DENY") {
-          return {
-            decision: parsed.decision,
-            justification: parsed.justification || "Mediation resolved."
-          };
+        try {
+          const parsed = JSON.parse(cleaned);
+          if (parsed.decision === "PREEMPT" || parsed.decision === "DENY") {
+            console.log("✅ [Gemini API] Preemption mediation resolved:", parsed);
+            return {
+              decision: parsed.decision,
+              justification: parsed.justification || "Mediation resolved."
+            };
+          }
+        } catch (jsonErr) {
+          console.error("❌ [Gemini API] Failed to parse preemption JSON response:", cleaned, jsonErr);
         }
+      } else {
+        const errorText = await response.text();
+        console.error(`❌ [Gemini API] Preemption error response (HTTP ${response.status}):`, errorText);
       }
     } catch (err) {
-      console.error("Failed to mediate preemption with Gemini", err);
+      console.error("❌ [Gemini API] Exception in mediatePreemption:", err);
     }
 
-    return {
-      decision: incomingReq.urgency > activeReq.urgency ? "PREEMPT" : "DENY",
-      justification: `Fallback comparison due to mediation timeout: incoming urgency ${incomingReq.urgency} vs active urgency ${activeReq.urgency}.`
-    };
+    return fallbackResponse;
   }
 
   // RPC method to add a request in PENDING state
@@ -1161,7 +1187,9 @@ export default {
       // Generate narrative
       let explanationText = "";
 
-      if (env.GEMINI_API_KEY) {
+      const hasKey = env.GEMINI_API_KEY && env.GEMINI_API_KEY.trim() !== "" && !env.GEMINI_API_KEY.includes("YourActualGeminiKeyHere");
+
+      if (hasKey) {
         try {
           const prompt = `You are the Explainability Engine of an emergency resource allocation system.
 Analyze this allocation decision and generate a professional, reassuring, clinical explanation (2-3 sentences) of why it was made.
@@ -1199,10 +1227,16 @@ Stylize it in a clear, authoritative, yet reassuring clinical tone. Provide plai
           if (geminiResponse.ok) {
             const data = await geminiResponse.json();
             explanationText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+            console.log("✅ [Gemini API] Decision justification generated successfully.");
+          } else {
+            const errorText = await geminiResponse.text();
+            console.error(`❌ [Gemini API] Decision explanation error response (HTTP ${geminiResponse.status}):`, errorText);
           }
         } catch (err) {
-          console.error("Gemini API call failed", err);
+          console.error("❌ [Gemini API] Exception in decision explanation:", err);
         }
+      } else {
+        console.warn("⚠️ [Gemini API] GEMINI_API_KEY is not defined or is placeholder. Using hardcoded fallback justification.");
       }
 
       // Fallback rule-based explanation
