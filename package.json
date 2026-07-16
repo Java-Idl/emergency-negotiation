@@ -1,0 +1,16 @@
+{
+  "name": "emergency-negotiation",
+  "version": "1.0.0",
+  "description": "Multi-Agent Negotiation for Emergency Resource Reallocation",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy",
+    "seed:local": "npx wrangler d1 execute emergency_db --local --file=schema.sql",
+    "seed:remote": "npx wrangler d1 execute emergency_db --remote --file=schema.sql",
+    "seed": "npx wrangler d1 execute emergency_db --local --file=schema.sql && npx wrangler d1 execute emergency_db --remote --file=schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^3.57.1"
+  }
+}

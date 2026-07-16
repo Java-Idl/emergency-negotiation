@@ -1,0 +1,20 @@
+name = "emergency-negotiation"
+main = "src/index.js"
+compatibility_date = "2024-04-03"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "emergency_db"
+database_id = "1f1f9d5f-3543-42f8-a799-ed45fe3a5961"
+
+[[durable_objects.bindings]]
+name = "NEGOTIATION"
+class_name = "NegotiationCoordinator"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NegotiationCoordinator"]
+
+[assets]
+directory = "./public"
+binding = "ASSETS"

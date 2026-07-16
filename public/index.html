@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html class="light" lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title>PS-004: Metamorphic Synthesis - Emergency Reallocation</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#ffffff",
+            "on-background": "#1c1b1b",
+            "text-primary": "#1e100e",
+            "inverse-primary": "#c5c7c8",
+            "on-surface": "#1c1b1b",
+            "on-error-container": "#93000a",
+            "surface-container-high": "#ebe7e7",
+            "on-tertiary-container": "#76726c",
+            "on-primary-container": "#707273",
+            "surface-container-highest": "#e5e2e1",
+            "secondary-container": "#e0e2e6",
+            "primary-fixed-dim": "#c5c7c8",
+            "outline": "#747879",
+            "on-tertiary-fixed": "#1e1b17",
+            "on-secondary-fixed": "#191c1f",
+            "tertiary": "#a67c52",
+            "outline-variant": "#c4c7c8",
+            "on-tertiary-fixed-variant": "#4a4641",
+            "surface-tint": "#5c5f60",
+            "primary": "#b05e41",
+            "on-secondary-container": "#626568",
+            "surface-container-lowest": "#ffffff",
+            "secondary-fixed": "#e0e2e6",
+            "connector-line": "#dcdfe3",
+            "on-secondary-fixed-variant": "#44474a",
+            "surface-bright": "#fcf8f8",
+            "secondary-fixed-dim": "#c4c7ca",
+            "tertiary-fixed-dim": "#cbc5bf",
+            "tertiary-container": "#fff8f1",
+            "node-shadow-dark": "#e5ddd8",
+            "text-muted": "#9ca3af",
+            "primary-container": "#fdf3f0",
+            "on-error": "#ffffff",
+            "surface-bg": "#faf7f5",
+            "inverse-on-surface": "#f3f0ef",
+            "surface-container-low": "#f6f3f2",
+            "surface-inset": "#f1f2f4",
+            "inverse-surface": "#313030",
+            "surface": "#fcf8f8",
+            "surface-dim": "#dcd9d9",
+            "error-container": "#ffdad6",
+            "background": "#faf7f5",
+            "on-primary": "#ffffff",
+            "surface-container": "#f1edec",
+            "secondary": "#8c6c5a",
+            "on-primary-fixed": "#191c1d",
+            "tertiary-fixed": "#e8e1db",
+            "primary-fixed": "#e1e3e4",
+            "on-primary-fixed-variant": "#454748",
+            "surface-variant": "#e5e2e1",
+            "on-tertiary": "#ffffff",
+            "on-surface-variant": "#444749",
+            "node-shadow-light": "#ffffff",
+            "error": "#ba1a1a"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "sm": "8px",
+            "gutter": "12px",
+            "xs": "4px",
+            "md": "16px",
+            "unit": "4px",
+            "xl": "32px",
+            "margin": "16px",
+            "lg": "24px"
+          },
+          "fontFamily": {
+            "headline-md": ["Inter"],
+            "data-lg": ["JetBrains Mono"],
+            "label-caps": ["Inter"],
+            "body-md": ["Inter"],
+            "display-lg": ["Inter"],
+            "data-sm": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "headline-md": ["24px", {"lineHeight": "1.3", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+            "data-lg": ["20px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+            "label-caps": ["11px", {"lineHeight": "1rem", "letterSpacing": "0.05em", "fontWeight": "700"}],
+            "body-md": ["14px", {"lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400"}],
+            "display-lg": ["48px", {"lineHeight": "1.1", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+            "data-sm": ["12px", {"lineHeight": "1.4", "letterSpacing": "0", "fontWeight": "500"}]
+          }
+        },
+      },
+    }
+  </script>
+  <style>
+    body { background-color: #faf7f5; color: #1e100e; font-family: 'Inter', sans-serif; overflow: hidden; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; vertical-align: middle; }
+    
+    /* Claymorphism Effects */
+    .clay-card {
+      background: #fdfaf8;
+      border-radius: 40px;
+      box-shadow: 
+        16px 16px 32px #e5ddd8,
+        -16px -16px 32px #ffffff;
+      border: 1px solid rgba(255,255,255,0.6);
+    }
+
+    .clay-inset {
+      background: #f8f5f2;
+      box-shadow: 
+        inset 6px 6px 12px #e5ddd8,
+        inset -6px -6px 12px #ffffff;
+      border-radius: 20px;
+    }
+
+    .clay-node {
+      background: #fdfaf8;
+      box-shadow: 
+        12px 12px 24px #e5ddd8,
+        -12px -12px 24px #ffffff,
+        inset 4px 4px 8px rgba(255,255,255,0.9),
+        inset -4px -4px 8px rgba(0,0,0,0.02);
+      transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .clay-node-active {
+      background: #fef1ed;
+      box-shadow: 
+        12px 12px 24px #d8c8c0,
+        -12px -12px 24px #ffffff,
+        inset 4px 4px 8px rgba(255,255,255,0.8),
+        inset -4px -4px 8px rgba(176, 94, 65, 0.05);
+      border: 1px solid rgba(176, 94, 65, 0.3);
+    }
+
+    .clay-node:hover {
+      box-shadow: 
+        16px 16px 32px #d8c8c0,
+        -16px -16px 32px #ffffff,
+        inset 6px 6px 10px rgba(255,255,255,0.9),
+        inset -6px -6px 10px rgba(0,0,0,0.03);
+      transform: scale(1.02);
+    }
+
+    .blob { border-radius: 45% 55% 65% 35% / 40% 50% 60% 50%; }
+    .blob-alt { border-radius: 55% 45% 35% 65% / 60% 35% 75% 40%; }
+
+    .floating { animation: float 8s ease-in-out infinite; }
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0px) rotate(0deg); }
+      33% { transform: translate(3px, 8px) rotate(0.5deg); }
+      66% { transform: translate(-3px, 5px) rotate(-0.5deg); }
+    }
+
+    .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #e5ddd8; border-radius: 10px; }
+
+    .liquid-string {
+      fill: none;
+      stroke: #e5ddd8;
+      stroke-width: 4;
+      stroke-linecap: round;
+      filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.03));
+      transition: stroke 0.5s ease, stroke-width 0.5s ease;
+    }
+
+    .flowing-path {
+      stroke: #b05e41;
+      stroke-width: 5;
+      stroke-dasharray: 8 6;
+      animation: dash 1.5s linear infinite;
+    }
+
+    @keyframes dash {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col">
+  <!-- Header -->
+  <header class="w-full top-0 sticky z-40 bg-[#faf7f5]/80 backdrop-blur-md flex justify-between items-center px-lg py-sm border-b border-[#e5ddd8]/50">
+    <div class="flex items-center gap-md">
+      <h1 class="text-headline-md font-bold text-[#4a3a35] tracking-tight">PS-004: Metamorphic Synthesis</h1>
+      <div class="flex items-center gap-xs ml-lg">
+        <span class="relative flex h-2 w-2">
+          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#b05e41] opacity-40"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-[#b05e41]"></span>
+        </span>
+        <span class="font-data-sm text-data-sm text-[#8c6c5a]">Tactile Sync - D1 & DO</span>
+      </div>
+    </div>
+    <div class="flex items-center gap-md">
+      <div class="flex bg-[#f1edec] p-1 rounded-full clay-inset" id="roleSelector">
+        <button class="px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] rounded-full transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none" id="adminBtn" onclick="trySetRole('admin')">ORCHESTRATOR</button>
+        <button class="px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none" id="viewerBtn" onclick="trySetRole('viewer')">OBSERVER</button>
+      </div>
+      <div class="flex items-center gap-sm">
+        <span class="material-symbols-outlined text-[#8c6c5a] cursor-pointer hover:bg-[#f1edec] p-2 rounded-full transition-colors" onclick="alert('System operational. D1 database connected. Durable Object negotiation pool healthy.')">hub</span>
+        <div class="w-8 h-8 rounded-full overflow-hidden border-2 border-white shadow-sm ring-1 ring-[#e5ddd8]">
+          <span class="material-symbols-outlined text-[#8c6c5a] text-center w-full h-full flex items-center justify-center bg-[#f1edec]">account_circle</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+    <!-- Left Column: Clay Network -->
+    <section class="w-full lg:w-3/5 min-h-[650px] lg:min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-[#e5ddd8]/50 relative bg-[#faf7f5]">
+      <div class="flex-1 relative overflow-hidden" id="networkContainer">
+        <!-- SVG Connections Layer -->
+        <svg class="absolute inset-0 w-full h-full pointer-events-none" id="networkSvg">
+          <!-- Dynamically generated paths go here -->
+        </svg>
+
+        <!-- Central Node: The Source -->
+        <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 floating" id="coreNodeContainer">
+          <div class="clay-node blob w-60 h-60 flex flex-col items-center justify-center p-md text-center" id="coreNode">
+            <span class="material-symbols-outlined text-[#b05e41] text-[40px] mb-sm" id="coreIcon">grain</span>
+            <span class="font-label-caps text-label-caps text-[#8c6c5a]" id="coreLabel">CORE MASS</span>
+            <p class="font-headline-md text-[#4a3a35] font-bold" id="coreTitle">System Idle</p>
+            <span class="font-data-sm text-[#b05e41] mt-1" id="coreStatus">Awaiting Trigger</span>
+          </div>
+        </div>
+
+        <!-- Perimeter Nodes -->
+        <!-- ICU-02 -->
+        <div class="absolute left-[10%] top-[10%] z-20" id="node-ICU-02">
+          <div class="clay-node blob-alt w-36 h-36 flex flex-col items-center justify-center p-sm text-center">
+            <span class="material-symbols-outlined text-[#8c6c5a] text-[20px] mb-1">local_hospital</span>
+            <p class="font-body-md font-bold text-[#4a3a35]">ICU-02</p>
+            <span class="font-label-caps text-[#b05e41] text-[10px]" id="status-ICU-02">OPTIMUM</span>
+          </div>
+        </div>
+
+        <!-- ICU-01 -->
+        <div class="absolute right-[12%] top-[12%] z-20" id="node-ICU-01">
+          <div class="clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center">
+            <span class="material-symbols-outlined text-[#8c6c5a] text-[18px] mb-1">hotel</span>
+            <p class="font-body-md font-bold text-[#8c6c5a]">ICU-01</p>
+            <span class="font-label-caps text-[#a67c52] text-[10px]" id="status-ICU-01">RESERVED</span>
+          </div>
+        </div>
+
+        <!-- Vent-03 -->
+        <div class="absolute right-[15%] bottom-[20%] z-20" id="node-Vent-03">
+          <div class="clay-node blob-alt w-32 h-32 flex flex-col items-center justify-center p-sm text-center">
+            <span class="material-symbols-outlined text-[#8c6c5a] text-[18px] mb-1">airwave</span>
+            <p class="font-body-md font-bold text-[#4a3a35]">Vent-03</p>
+            <span class="font-label-caps text-[#8c6c5a] text-[10px]" id="status-Vent-03">STANDBY</span>
+          </div>
+        </div>
+
+        <!-- Staff-A -->
+        <div class="absolute left-[30%] bottom-[10%] z-20" id="node-Staff-A">
+          <div class="clay-node blob w-28 h-28 flex flex-col items-center justify-center p-sm text-center">
+            <span class="material-symbols-outlined text-[#8c6c5a] text-[16px] mb-1">medical_services</span>
+            <p class="font-body-md font-bold text-[#8c6c5a] text-[12px]">Staff-A</p>
+            <span class="font-label-caps text-[#8c6c5a] text-[9px]" id="status-Staff-A">STANDBY</span>
+          </div>
+        </div>
+
+        <!-- Live Score Labels overlay during negotiation -->
+        <div id="scoreOverlays" class="absolute inset-0 pointer-events-none z-30"></div>
+      </div>
+
+      <!-- Activity Feed / Audit logs -->
+      <div class="h-60 bg-[#faf7f5] border-t border-[#e5ddd8]/50 flex flex-col p-lg custom-scrollbar overflow-y-auto">
+        <div class="flex items-center gap-sm mb-md text-[#8c6c5a]">
+          <span class="material-symbols-outlined text-[18px]">waves</span>
+          <span class="font-label-caps">SIGNAL HARMONY & AUDIT LOG</span>
+        </div>
+        <div class="space-y-4 relative ml-2 pl-6 border-l border-[#e5ddd8]/50" id="activityFeed">
+          <!-- Logs will render here -->
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="p-lg border-t border-[#e5ddd8]/50 flex gap-md">
+        <button class="px-lg py-3 bg-[#b05e41] text-white rounded-full font-label-caps text-label-caps flex items-center gap-sm hover:bg-[#8c4b34] transition-all shadow-md hover:shadow-lg focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 focus-visible:ring-offset-2 outline-none" id="btnNegotiate" onclick="showNegotiateModal()">
+          <span class="material-symbols-outlined text-[18px] text-white">add_circle</span>
+          NEW SYNTHESIS
+        </button>
+        <button class="clay-inset px-lg py-3 text-[#8c6c5a] rounded-full font-label-caps text-label-caps flex items-center gap-sm hover:text-[#4a3a35] transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/30 outline-none" id="btnReset" onclick="triggerReset()">
+          <span class="material-symbols-outlined text-[18px]">restart_alt</span>
+          RESET FLOW
+        </button>
+      </div>
+    </section>
+
+    <!-- Right Column: Decision Details -->
+    <section class="w-full lg:w-2/5 flex flex-col p-xl gap-xl bg-[#fdf1ed]/20 overflow-y-auto custom-scrollbar">
+      <!-- Decision Inspector -->
+      <div class="clay-card p-xl" id="decisionInspector">
+        <div class="flex justify-between items-start mb-lg">
+          <div class="flex flex-col">
+            <span class="font-label-caps text-[#8c6c5a] mb-1 uppercase tracking-widest">Synthesis Core</span>
+            <h2 class="font-headline-md text-[#4a3a35]" id="inspectorReqId">No Active Request</h2>
+          </div>
+          <div class="clay-inset px-md py-1 text-[#b05e41] font-data-sm text-[11px] font-bold" id="inspectorStatus">
+            IDLE
+          </div>
+        </div>
+        <div class="space-y-lg mb-xl">
+          <div class="space-y-3">
+            <div class="flex justify-between text-data-sm text-[#8c6c5a]">
+              <span>URGENCY</span>
+              <span class="font-bold text-[#b05e41]" id="inspectorUrgencyText">0%</span>
+            </div>
+            <div class="w-full clay-inset h-3 p-0.5 overflow-hidden">
+              <div class="h-full w-0 rounded-full bg-[#b05e41]/40 transition-all duration-500" id="inspectorUrgencyBar"></div>
+            </div>
+          </div>
+          <div class="space-y-3">
+            <div class="flex justify-between text-data-sm text-[#8c6c5a]">
+              <span>AVAILABILITY</span>
+              <span class="font-bold text-[#a67c52]" id="inspectorAvailText">0%</span>
+            </div>
+            <div class="w-full clay-inset h-3 p-0.5 overflow-hidden">
+              <div class="h-full w-0 rounded-full bg-[#a67c52]/30 transition-all duration-500" id="inspectorAvailBar"></div>
+            </div>
+          </div>
+        </div>
+        <div class="p-lg clay-inset flex items-center justify-between border border-[#b05e41]/10">
+          <span class="font-label-caps text-[#8c6c5a]">OPTIMAL SCORE</span>
+          <span class="font-data-lg text-[#b05e41]" id="inspectorScore">0.000</span>
+        </div>
+      </div>
+
+      <!-- Narrative Explanation -->
+      <div class="clay-card p-xl bg-gradient-to-br from-[#fdfaf8] to-[#fef1ed]">
+        <div class="flex items-center gap-sm mb-md text-[#a67c52]">
+          <span class="material-symbols-outlined text-[20px]">bubble_chart</span>
+          <span class="font-label-caps">Morphic Insight</span>
+        </div>
+        <p class="font-body-md text-[#4a3a35] leading-relaxed italic" id="inspectorExplanation">
+          "Awaiting decision sequence parameters..."
+        </p>
+      </div>
+
+      <!-- Comparison Matrix -->
+      <div class="flex-1 clay-card overflow-hidden flex flex-col">
+        <div class="p-md px-lg flex justify-between items-center border-b border-[#e5ddd8]/50">
+          <span class="font-label-caps text-[#8c6c5a]">CANDIDATE NODES MATRIX</span>
+        </div>
+        <div class="divide-y divide-[#e5ddd8]/30 overflow-y-auto flex-1 custom-scrollbar" id="matrixContainer">
+          <div class="p-lg text-center text-label-caps text-[#8c6c5a] italic">No active candidates</div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Login Modal -->
+  <div id="loginModal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#4a3a35]/20 backdrop-blur-sm hidden opacity-0 transition-all duration-300">
+    <div class="clay-card w-[420px] p-xl flex flex-col relative transform scale-95 transition-transform duration-300">
+      <h3 class="text-headline-md font-bold text-[#4a3a35] mb-sm">Orchestrator Access</h3>
+      <p class="font-body-md text-[#8c6c5a] mb-lg">Verify credential matrix to unlock authority actions.</p>
+      
+      <div class="space-y-md mb-xl">
+        <div class="space-y-xs">
+          <label for="loginUsername" class="font-label-caps text-[#8c6c5a] text-[10px]">USERNAME</label>
+          <input type="text" id="loginUsername" placeholder="e.g. admin" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl" value="admin">
+        </div>
+        <div class="space-y-xs">
+          <label for="loginPassword" class="font-label-caps text-[#8c6c5a] text-[10px]">PASSWORD</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
+        </div>
+        <div id="loginError" class="text-error font-data-sm text-[12px] hidden">Invalid credential mapping.</div>
+      </div>
+
+      <div class="flex gap-md">
+        <button class="clay-inset px-lg py-3 flex-1 text-[#8c6c5a] font-label-caps text-label-caps hover:text-[#4a3a35] transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-full" onclick="closeLoginModal()">CANCEL</button>
+        <button class="clay-node px-lg py-3 flex-1 text-[#b05e41] font-label-caps text-label-caps hover:text-[#8c4b34] transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-full" onclick="submitLogin()">AUTHENTICATE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- New Synthesis Modal -->
+  <div id="synthesisModal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#4a3a35]/20 backdrop-blur-sm hidden opacity-0 transition-all duration-300">
+    <div class="clay-card w-[420px] p-xl flex flex-col relative transform scale-95 transition-transform duration-300">
+      <h3 class="text-headline-md font-bold text-[#4a3a35] mb-sm">Trigger Synthesis</h3>
+      <p class="font-body-md text-[#8c6c5a] mb-lg">Define parameters to broadcast urgent reallocation requests.</p>
+      
+      <div class="space-y-md mb-xl">
+        <div class="space-y-xs">
+          <label for="synthType" class="font-label-caps text-[#8c6c5a] text-[10px]">RESOURCE CLUSTER TYPE</label>
+          <select id="synthType" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
+            <option value="Trauma">Trauma Cluster (Needs Bed + Staff)</option>
+            <option value="ICU Bed">ICU Bed (Supportive Bed Only)</option>
+            <option value="Ventilator">Ventilator (Ventilator Node)</option>
+            <option value="Staff">Medical Personnel</option>
+          </select>
+        </div>
+        <div class="space-y-xs">
+          <div class="flex justify-between">
+            <label for="synthUrgency" class="font-label-caps text-[#8c6c5a] text-[10px]">URGENCY COEFFICIENT</label>
+            <span class="font-data-sm text-[#b05e41]" id="synthUrgencyVal">90%</span>
+          </div>
+          <input type="range" id="synthUrgency" min="10" max="100" value="90" oninput="document.getElementById('synthUrgencyVal').innerText = this.value + '%'" class="w-full h-2 bg-[#f1edec] rounded-lg appearance-none cursor-pointer accent-[#b05e41] focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none">
+        </div>
+      </div>
+
+      <div class="flex gap-md">
+        <button class="clay-inset px-lg py-3 flex-1 text-[#8c6c5a] font-label-caps text-label-caps hover:text-[#4a3a35] transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-full" onclick="closeNegotiateModal()">CANCEL</button>
+        <button class="clay-node px-lg py-3 flex-1 text-[#b05e41] font-label-caps text-label-caps hover:text-[#8c4b34] transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-full" onclick="triggerNegotiate()">BROADCAST</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentRole = "viewer"; // Default Observer
+    let systemState = null;
+    let selectedDecisionId = null;
+    let isNegotiating = false;
+
+    // Run setup on load
+    window.addEventListener("load", () => {
+      fetchUser();
+      pollState();
+      setInterval(pollState, 1500);
+      window.addEventListener("resize", drawConnections);
+    });
+
+    // Fetch active session role
+    async function fetchUser() {
+      try {
+        const res = await fetch("/api/auth/me");
+        const data = await res.json();
+        setRoleUI(data.user?.role || "viewer");
+      } catch (err) {
+        console.error("Auth check failed, using default role", err);
+      }
+    }
+
+    // Role state management
+    function setRoleUI(role) {
+      currentRole = role;
+      const adminBtn = document.getElementById('adminBtn');
+      const viewerBtn = document.getElementById('viewerBtn');
+      const controlBtns = [document.getElementById('btnNegotiate'), document.getElementById('btnReset')];
+
+      if (role === 'admin') {
+        viewerBtn.className = "px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] hover:text-[#4a3a35] rounded-full transition-all";
+        adminBtn.className = "px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm";
+        controlBtns.forEach(btn => {
+          btn.classList.remove('opacity-40', 'pointer-events-none');
+        });
+      } else {
+        adminBtn.className = "px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] hover:text-[#4a3a35] rounded-full transition-all";
+        viewerBtn.className = "px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm";
+        controlBtns.forEach(btn => {
+          btn.classList.add('opacity-40', 'pointer-events-none');
+        });
+      }
+    }
+
+    async function trySetRole(role) {
+      if (role === 'viewer') {
+        // Logout on server
+        await fetch("/api/auth/logout");
+        setRoleUI("viewer");
+      } else {
+        if (currentRole !== 'admin') {
+          openLoginModal();
+        }
+      }
+    }
+
+    // Modal Controls
+    function openLoginModal() {
+      const modal = document.getElementById("loginModal");
+      modal.classList.remove("hidden");
+      setTimeout(() => {
+        modal.classList.add("opacity-100");
+        modal.querySelector(".clay-card").classList.remove("scale-95");
+      }, 50);
+    }
+
+    function closeLoginModal() {
+      const modal = document.getElementById("loginModal");
+      modal.classList.remove("opacity-100");
+      modal.querySelector(".clay-card").classList.add("scale-95");
+      setTimeout(() => modal.classList.add("hidden"), 300);
+      document.getElementById("loginPassword").value = "";
+      document.getElementById("loginError").classList.add("hidden");
+    }
+
+    async function submitLogin() {
+      const u = document.getElementById("loginUsername").value;
+      const p = document.getElementById("loginPassword").value;
+      try {
+        const res = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: u, password: p })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setRoleUI(data.user.role);
+          closeLoginModal();
+          pollState();
+        } else {
+          document.getElementById("loginError").classList.remove("hidden");
+        }
+      } catch (err) {
+        document.getElementById("loginError").classList.remove("hidden");
+      }
+    }
+
+    function showNegotiateModal() {
+      if (currentRole !== 'admin') return;
+      const modal = document.getElementById("synthesisModal");
+      modal.classList.remove("hidden");
+      setTimeout(() => {
+        modal.classList.add("opacity-100");
+        modal.querySelector(".clay-card").classList.remove("scale-95");
+      }, 50);
+    }
+
+    function closeNegotiateModal() {
+      const modal = document.getElementById("synthesisModal");
+      modal.classList.remove("opacity-100");
+      modal.querySelector(".clay-card").classList.add("scale-95");
+      setTimeout(() => modal.classList.add("hidden"), 300);
+    }
+
+    // Polling backend state
+    async function pollState() {
+      if (isNegotiating) return; // Freeze polling during active negotiation animations
+      try {
+        const res = await fetch("/api/state");
+        if (res.ok) {
+          const state = await res.json();
+          systemState = state;
+          renderState();
+        }
+      } catch (err) {
+        console.error("Poller failed:", err);
+      }
+    }
+
+    // Render interface elements
+    function renderState() {
+      if (!systemState) return;
+
+      // Render resource statuses
+      systemState.resources.forEach(res => {
+        const label = document.getElementById(`status-${res.id}`);
+        if (label) {
+          label.innerText = res.status;
+          const nodeDiv = document.getElementById(`node-${res.id}`).querySelector('.clay-node');
+          
+          if (res.status === 'OCCUPIED') {
+            label.className = "font-label-caps text-[#ba1a1a] text-[10px]";
+            nodeDiv.className = "clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center opacity-60";
+          } else if (res.status === 'RESERVED') {
+            label.className = "font-label-caps text-[#a67c52] text-[10px]";
+            nodeDiv.className = "clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center opacity-70";
+          } else if (res.status === 'OPTIMUM') {
+            label.className = "font-label-caps text-[#b05e41] text-[10px]";
+            nodeDiv.className = "clay-node blob-alt w-36 h-36 flex flex-col items-center justify-center p-sm text-center clay-node-active";
+          } else {
+            label.className = "font-label-caps text-[#8c6c5a] text-[10px]";
+            nodeDiv.className = "clay-node blob-alt w-32 h-32 flex flex-col items-center justify-center p-sm text-center";
+          }
+        }
+      });
+
+      // Render activity feed (SIGNAL HARMONY & AUDIT LOGS)
+      const feed = document.getElementById("activityFeed");
+      feed.innerHTML = "";
+
+      // Group and sort all actions
+      const logs = [];
+      systemState.auditLogs.forEach(log => {
+        logs.push({
+          type: 'audit',
+          title: log.action.replace(/_/g, " "),
+          desc: log.target,
+          time: new Date(log.timestamp).toLocaleTimeString()
+        });
+      });
+
+      systemState.decisions.slice(0, 10).forEach(dec => {
+        logs.push({
+          type: 'decision',
+          title: `Reallocation successful - ${dec.winning_resource_id}`,
+          desc: `Request ${dec.request_id} finalized in round ${dec.round_num}`,
+          time: new Date(dec.created_at).toLocaleTimeString()
+        });
+      });
+
+      // Sort logs by time (newest first)
+      logs.sort((a,b) => {
+        return b.time.localeCompare(a.time);
+      });
+
+      if (logs.length === 0) {
+        feed.innerHTML = `<p class="font-body-md text-[#8c6c5a] italic">Awaiting database transactions...</p>`;
+      } else {
+        logs.forEach(l => {
+          const div = document.createElement("div");
+          div.className = "relative";
+          const dotHtml = l.type === 'decision'
+            ? `<div class="absolute -left-[32px] top-0.5 w-4 h-4 rounded-full bg-[#b05e41] border-2 border-[#faf7f5] shadow-sm flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span></div>`
+            : `<div class="absolute -left-[30px] top-1.5 w-3 h-3 rounded-full bg-[#fdfaf8] border-2 border-[#e5ddd8] shadow-sm"></div>`;
+          div.innerHTML = `
+            ${dotHtml}
+            <p class="font-body-md ${l.type === 'decision' ? 'text-[#4a3a35] font-semibold' : 'text-[#8c6c5a]'}">${l.title}</p>
+            <span class="text-data-sm text-[#8c6c5a]">${l.time} • ${l.desc}</span>
+          `;
+          feed.appendChild(div);
+        });
+      }
+
+      // Draw lines
+      drawConnections();
+
+      // Render decision inspector (use selected or newest)
+      if (systemState.decisions.length > 0) {
+        let dec = systemState.decisions[0];
+        if (selectedDecisionId) {
+          dec = systemState.decisions.find(d => d.id === selectedDecisionId) || dec;
+        }
+        inspectDecision(dec);
+      } else {
+        clearInspector();
+      }
+    }
+
+    // Drawing connections using organic bezier curves from nodes to Central node
+    function drawConnections(highlightId = null) {
+      const svg = document.getElementById("networkSvg");
+      svg.innerHTML = "";
+      
+      const container = document.getElementById("networkContainer");
+      const coreNode = document.getElementById("coreNode");
+      if (!coreNode || !container) return;
+
+      const containerRect = container.getBoundingClientRect();
+      const coreRect = coreNode.getBoundingClientRect();
+
+      const cx = coreRect.left - containerRect.left + coreRect.width / 2;
+      const cy = coreRect.top - containerRect.top + coreRect.height / 2;
+
+      // Identify candidates
+      const nodeIds = ["ICU-02", "ICU-01", "Vent-03", "Staff-A"];
+      nodeIds.forEach(id => {
+        const nodeEl = document.getElementById(`node-${id}`);
+        if (!nodeEl) return;
+        const nodeRect = nodeEl.getBoundingClientRect();
+        
+        const nx = nodeRect.left - containerRect.left + nodeRect.width / 2;
+        const ny = nodeRect.top - containerRect.top + nodeRect.height / 2;
+
+        // Draw organic quadratic bezier curves
+        // Control point bends slightly away from center
+        const mx = (cx + nx) / 2;
+        const my = (cy + ny) / 2;
+        const dx = nx - cx;
+        const dy = ny - cy;
+
+        // Perpendicular offset for organic curves
+        const offset = 30;
+        const len = Math.sqrt(dx*dx + dy*dy);
+        const px = -(dy / len) * offset;
+        const py = (dx / len) * offset;
+
+        const qx = mx + px;
+        const qy = my + py;
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        let className = "liquid-string opacity-30";
+        if (highlightId && highlightId === id) {
+          className = "liquid-string flowing-path";
+        }
+        path.setAttribute("class", className);
+        path.setAttribute("d", `M ${nx} ${ny} Q ${qx} ${qy} ${cx} ${cy}`);
+        svg.appendChild(path);
+      });
+    }
+
+    // Inspect decision details
+    async function inspectDecision(decision) {
+      selectedDecisionId = decision.id;
+
+      // Find matching request
+      const req = systemState.requests.find(r => r.id === decision.request_id);
+      if (!req) return;
+
+      document.getElementById("inspectorReqId").innerText = `${req.id}: ${req.type}`;
+      document.getElementById("inspectorStatus").innerText = req.status;
+
+      // Update progress bars
+      document.getElementById("inspectorUrgencyText").innerText = `${req.urgency}%`;
+      document.getElementById("inspectorUrgencyBar").style.width = `${req.urgency}%`;
+
+      // Get availability of winning resource
+      const winRes = systemState.resources.find(r => r.id === decision.winning_resource_id);
+      let availScoreVal = 75;
+      if (winRes) {
+        if (winRes.status === 'OPTIMUM' || winRes.status === 'AVAILABLE') availScoreVal = 100;
+        else if (winRes.status === 'STANDBY') availScoreVal = 80;
+        else availScoreVal = 20;
+      }
+      document.getElementById("inspectorAvailText").innerText = `${availScoreVal}%`;
+      document.getElementById("inspectorAvailBar").style.width = `${availScoreVal}%`;
+
+      // Find winning bid score
+      const winningBid = systemState.bids.find(b => b.request_id === req.id && b.resource_id === decision.winning_resource_id);
+      document.getElementById("inspectorScore").innerText = winningBid ? winningBid.score.toFixed(3) : "0.000";
+
+      // Render candidate comparison matrix
+      const matrix = document.getElementById("matrixContainer");
+      matrix.innerHTML = "";
+
+      const reqBids = systemState.bids.filter(b => b.request_id === req.id);
+      // Sort bids by score descending
+      reqBids.sort((a,b) => b.score - a.score);
+
+      reqBids.forEach(bid => {
+        const isWinner = bid.resource_id === decision.winning_resource_id;
+        
+        const row = document.createElement("div");
+        row.className = `flex justify-between items-center p-lg transition-colors cursor-pointer ${isWinner ? 'bg-[#b05e41]/5 hover:bg-[#b05e41]/10 border-l-4 border-[#b05e41]' : 'hover:bg-[#f1edec]/40 text-[#4a3a35]'}`;
+        row.onclick = () => {
+          highlightSelectedNode(bid.resource_id);
+        };
+        
+        const labelHtml = isWinner
+          ? `<span class="font-body-md font-bold text-[#b05e41] flex items-center gap-1"><span class="material-symbols-outlined text-[16px]">task_alt</span>${bid.resource_id} (Optimum)</span>`
+          : `<span class="font-body-md text-[#4a3a35]">${bid.resource_id}</span>`;
+          
+        const scoreHtml = isWinner
+          ? `<span class="font-data-lg text-[#b05e41] font-extrabold tracking-tight">${bid.score.toFixed(3)}</span>`
+          : `<span class="font-data-sm text-[#8c6c5a] font-medium">${bid.score.toFixed(3)}</span>`;
+
+        row.innerHTML = `
+          ${labelHtml}
+          ${scoreHtml}
+        `;
+        matrix.appendChild(row);
+      });
+
+      // Highlight winning node
+      highlightSelectedNode(decision.winning_resource_id);
+
+      // Render LLM explanation narrative
+      const explanationEl = document.getElementById("inspectorExplanation");
+      explanationEl.innerText = `"Parsing metamorphic insight logs..."`;
+      
+      try {
+        const expRes = await fetch(`/api/explain?decisionId=${decision.id}`);
+        if (expRes.ok) {
+          const expData = await expRes.json();
+          explanationEl.innerText = `"${expData.explanation}"`;
+        } else {
+          explanationEl.innerText = `"${decision.explanation}"`;
+        }
+      } catch (err) {
+        explanationEl.innerText = `"${decision.explanation}"`;
+      }
+    }
+
+    function highlightSelectedNode(nodeId) {
+      // Deactivate all first
+      const nodeIds = ["ICU-02", "ICU-01", "Vent-03", "Staff-A"];
+      nodeIds.forEach(id => {
+        const nodeEl = document.getElementById(`node-${id}`).querySelector('.clay-node');
+        nodeEl.classList.remove("clay-node-active");
+      });
+
+      // Activate winner
+      const winnerEl = document.getElementById(`node-${nodeId}`);
+      if (winnerEl) {
+        winnerEl.querySelector('.clay-node').classList.add("clay-node-active");
+      }
+    }
+
+    function clearInspector() {
+      document.getElementById("inspectorReqId").innerText = "No Active Request";
+      document.getElementById("inspectorStatus").innerText = "IDLE";
+      document.getElementById("inspectorUrgencyText").innerText = "0%";
+      document.getElementById("inspectorUrgencyBar").style.width = "0%";
+      document.getElementById("inspectorAvailText").innerText = "0%";
+      document.getElementById("inspectorAvailBar").style.width = "0%";
+      document.getElementById("inspectorScore").innerText = "0.000";
+      document.getElementById("inspectorExplanation").innerText = "Awaiting decision sequence parameters...";
+      document.getElementById("matrixContainer").innerHTML = `<div class="p-lg text-center text-label-caps text-[#8c6c5a] italic">No active candidates</div>`;
+      
+      // Deactivate nodes
+      const nodeIds = ["ICU-02", "ICU-01", "Vent-03", "Staff-A"];
+      nodeIds.forEach(id => {
+        document.getElementById(`node-${id}`).querySelector('.clay-node').classList.remove("clay-node-active");
+      });
+      drawConnections();
+    }
+
+    // Trigger negotiation sequence via Express/Workers
+    async function triggerNegotiate() {
+      if (currentRole !== 'admin') return;
+      const type = document.getElementById("synthType").value;
+      const urgency = document.getElementById("synthUrgency").value;
+      closeNegotiateModal();
+
+      isNegotiating = true;
+
+      // Animate request initiation
+      const coreTitle = document.getElementById("coreTitle");
+      const coreStatus = document.getElementById("coreStatus");
+      const coreIcon = document.getElementById("coreIcon");
+
+      coreTitle.innerText = "Broadcasting...";
+      coreStatus.innerText = `REQ: ${type}`;
+      coreIcon.innerText = "sensors";
+      coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[40px] mb-sm animate-pulse";
+
+      // 1. Highlight all relevant connecting liquid lines
+      const candidates = type === 'Trauma' || type === 'ICU Bed' ? ['ICU-01', 'ICU-02'] : ['Vent-03'];
+      
+      // Cycle flowing paths animation
+      let frame = 0;
+      const interval = setInterval(() => {
+        const currentHighlightNode = candidates[frame % candidates.length];
+        drawConnections(currentHighlightNode);
+        
+        // Spawn mock bidding floaters
+        const overlay = document.getElementById("scoreOverlays");
+        overlay.innerHTML = "";
+        
+        candidates.forEach(nodeId => {
+          const nodeEl = document.getElementById(`node-${nodeId}`);
+          const nodeRect = nodeEl.getBoundingClientRect();
+          const parentRect = document.getElementById("networkContainer").getBoundingClientRect();
+          
+          const nx = nodeRect.left - parentRect.left + nodeRect.width/2;
+          const ny = nodeRect.top - parentRect.top;
+
+          const bidVal = (5 + Math.random() * 4).toFixed(3);
+
+          const floatText = document.createElement("div");
+          floatText.className = "absolute text-data-sm bg-[#faf7f5]/90 border border-[#b05e41]/20 px-2 py-0.5 rounded-full font-bold text-[#b05e41] transition-all duration-300 shadow-sm";
+          floatText.style.left = `${nx - 25}px`;
+          floatText.style.top = `${ny - 15}px`;
+          floatText.innerText = `BID: ${bidVal}`;
+          overlay.appendChild(floatText);
+        });
+
+        frame++;
+      }, 400);
+
+      // Trigger server endpoint
+      try {
+        const res = await fetch("/api/negotiate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ type, urgency })
+        });
+        
+        if (res.ok) {
+          const decision = await res.json();
+          
+          // Let animation play for 2.5 seconds
+          setTimeout(() => {
+            clearInterval(interval);
+            document.getElementById("scoreOverlays").innerHTML = "";
+            
+            // Settle winner highlight
+            drawConnections();
+            
+            // Dynamic check: did counter round happen?
+            if (decision.round_num > 1) {
+              // Pulse the bypassed node in red first
+              const bypassedNode = 'ICU-01';
+              const bpEl = document.getElementById(`node-${bypassedNode}`).querySelector('.clay-node');
+              bpEl.className = "clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center border-2 border-red-400";
+              document.getElementById(`status-${bypassedNode}`).innerText = "BYPASSED";
+              
+              // Append a visual indicator in activity feed
+              setTimeout(() => {
+                bpEl.className = "clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center opacity-40";
+              }, 1200);
+            }
+
+            coreTitle.innerText = "Optimal Alloc";
+            coreStatus.innerText = `Winner: ${decision.winning_resource_id}`;
+            coreIcon.innerText = "check_circle";
+            coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[40px] mb-sm";
+
+            isNegotiating = false;
+            
+            // Poll immediately to grab the new state
+            fetch("/api/state").then(r => r.json()).then(state => {
+              systemState = state;
+              renderState();
+              // Inspect the newly generated decision
+              const dec = systemState.decisions.find(d => d.id === decision.decisionId);
+              if (dec) inspectDecision(dec);
+            });
+
+          }, 2400);
+        } else {
+          clearInterval(interval);
+          isNegotiating = false;
+          alert("Negotiation dispatch rejected by gateway.");
+          resetCoreNode();
+        }
+      } catch (err) {
+        clearInterval(interval);
+        isNegotiating = false;
+        alert("Gateway communication breakdown.");
+        resetCoreNode();
+      }
+    }
+
+    function resetCoreNode() {
+      const coreTitle = document.getElementById("coreTitle");
+      const coreStatus = document.getElementById("coreStatus");
+      const coreIcon = document.getElementById("coreIcon");
+
+      coreTitle.innerText = "System Idle";
+      coreStatus.innerText = "Awaiting Trigger";
+      coreIcon.innerText = "grain";
+      coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[40px] mb-sm";
+    }
+
+    async function triggerReset() {
+      if (currentRole !== 'admin') return;
+      if (!confirm("Are you sure you want to reseed all resources, decisions, and clear log indices?")) return;
+      
+      try {
+        const res = await fetch("/api/reset", { method: "POST" });
+        if (res.ok) {
+          selectedDecisionId = null;
+          resetCoreNode();
+          const stateRes = await fetch("/api/state");
+          systemState = await stateRes.json();
+          renderState();
+        }
+      } catch (err) {
+        alert("Reset pipeline failed.");
+      }
+    }
+  </script>
+</body>
+</html>

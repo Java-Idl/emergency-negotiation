@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>PS-004: Metamorphic Synthesis - Warm Earth Edition</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary": "#ffffff",
+            "on-background": "#1c1b1b",
+            "text-primary": "#1e100e",
+            "inverse-primary": "#c5c7c8",
+            "on-surface": "#1c1b1b",
+            "on-error-container": "#93000a",
+            "surface-container-high": "#ebe7e7",
+            "on-tertiary-container": "#76726c",
+            "on-primary-container": "#707273",
+            "surface-container-highest": "#e5e2e1",
+            "secondary-container": "#e0e2e6",
+            "primary-fixed-dim": "#c5c7c8",
+            "outline": "#747879",
+            "on-tertiary-fixed": "#1e1b17",
+            "on-secondary-fixed": "#191c1f",
+            "tertiary": "#a67c52", /* Sandstone */
+            "outline-variant": "#c4c7c8",
+            "on-tertiary-fixed-variant": "#4a4641",
+            "surface-tint": "#5c5f60",
+            "primary": "#b05e41", /* Muted Terracotta */
+            "on-secondary-container": "#626568",
+            "surface-container-lowest": "#ffffff",
+            "secondary-fixed": "#e0e2e6",
+            "connector-line": "#dcdfe3",
+            "on-secondary-fixed-variant": "#44474a",
+            "surface-bright": "#fcf8f8",
+            "secondary-fixed-dim": "#c4c7ca",
+            "tertiary-fixed-dim": "#cbc5bf",
+            "tertiary-container": "#fff8f1",
+            "node-shadow-dark": "#e5ddd8", /* Warm shadow */
+            "text-muted": "#9ca3af",
+            "primary-container": "#fdf3f0", /* Warm white */
+            "on-error": "#ffffff",
+            "surface-bg": "#faf7f5", /* Soft Sandstone Background */
+            "inverse-on-surface": "#f3f0ef",
+            "surface-container-low": "#f6f3f2",
+            "surface-inset": "#f1f2f4",
+            "inverse-surface": "#313030",
+            "surface": "#fcf8f8",
+            "surface-dim": "#dcd9d9",
+            "error-container": "#ffdad6",
+            "background": "#faf7f5",
+            "on-primary": "#ffffff",
+            "surface-container": "#f1edec",
+            "secondary": "#8c6c5a", /* Clay Earth */
+            "on-primary-fixed": "#191c1d",
+            "tertiary-fixed": "#e8e1db",
+            "primary-fixed": "#e1e3e4",
+            "on-primary-fixed-variant": "#454748",
+            "surface-variant": "#e5e2e1",
+            "on-tertiary": "#ffffff",
+            "on-surface-variant": "#444749",
+            "node-shadow-light": "#ffffff",
+            "error": "#ba1a1a"
+          },
+          "borderRadius": {
+            "DEFAULT": "1rem",
+            "lg": "2rem",
+            "xl": "3rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "sm": "8px",
+            "gutter": "12px",
+            "xs": "4px",
+            "md": "16px",
+            "unit": "4px",
+            "xl": "32px",
+            "margin": "16px",
+            "lg": "24px"
+          },
+          "fontFamily": {
+            "headline-md": ["Inter"],
+            "data-lg": ["JetBrains Mono"],
+            "label-caps": ["Inter"],
+            "body-md": ["Inter"],
+            "display-lg": ["Inter"],
+            "data-sm": ["JetBrains Mono"]
+          },
+          "fontSize": {
+            "headline-md": ["24px", {"lineHeight": "1.3", "letterSpacing": "-0.01em", "fontWeight": "600"}],
+            "data-lg": ["20px", {"lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "600"}],
+            "label-caps": ["11px", {"lineHeight": "1rem", "letterSpacing": "0.05em", "fontWeight": "700"}],
+            "body-md": ["14px", {"lineHeight": "1.5", "letterSpacing": "0", "fontWeight": "400"}],
+            "display-lg": ["48px", {"lineHeight": "1.1", "letterSpacing": "-0.02em", "fontWeight": "700"}],
+            "data-sm": ["12px", {"lineHeight": "1.4", "letterSpacing": "0", "fontWeight": "500"}]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body { background-color: #faf7f5; color: #1e100e; font-family: 'Inter', sans-serif; overflow: hidden; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; vertical-align: middle; }
+    
+    /* Claymorphism Effects - Enhanced with Warm Earth Tones */
+    .clay-card {
+      background: #fdfaf8;
+      border-radius: 40px;
+      box-shadow: 
+        16px 16px 32px #e5ddd8,
+        -16px -16px 32px #ffffff;
+      border: 1px solid rgba(255,255,255,0.6);
+    }
+
+    .clay-inset {
+      background: #f8f5f2;
+      box-shadow: 
+        inset 6px 6px 12px #e5ddd8,
+        inset -6px -6px 12px #ffffff;
+      border-radius: 20px;
+    }
+
+    .clay-node {
+      background: #fdfaf8;
+      box-shadow: 
+        12px 12px 24px #e5ddd8,
+        -12px -12px 24px #ffffff,
+        inset 4px 4px 8px rgba(255,255,255,0.9),
+        inset -4px -4px 8px rgba(0,0,0,0.02);
+      transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    /* Highlighted Winner/Active Node */
+    .clay-node-active {
+      background: #fef1ed; /* Very light terracotta tint */
+      box-shadow: 
+        12px 12px 24px #d8c8c0,
+        -12px -12px 24px #ffffff,
+        inset 4px 4px 8px rgba(255,255,255,0.8),
+        inset -4px -4px 8px rgba(176, 94, 65, 0.05);
+      border: 1px solid rgba(176, 94, 65, 0.2);
+    }
+
+    .clay-node:hover {
+      box-shadow: 
+        16px 16px 32px #d8c8c0,
+        -16px -16px 32px #ffffff,
+        inset 6px 6px 10px rgba(255,255,255,0.9),
+        inset -6px -6px 10px rgba(0,0,0,0.03);
+      transform: scale(1.02);
+    }
+
+    /* Organic Shapes */
+    .blob { border-radius: 45% 55% 65% 35% / 40% 50% 60% 50%; }
+    .blob-alt { border-radius: 55% 45% 35% 65% / 60% 35% 75% 40%; }
+
+    .floating { animation: float 8s ease-in-out infinite; }
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0px) rotate(0deg); }
+      33% { transform: translate(5px, 12px) rotate(1deg); }
+      66% { transform: translate(-5px, 8px) rotate(-1deg); }
+    }
+
+    .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #e5ddd8; border-radius: 10px; }
+
+    /* SVG Connectivity */
+    .liquid-string {
+      fill: none;
+      stroke: #e5ddd8;
+      stroke-width: 4;
+      stroke-linecap: round;
+      filter: drop-shadow(2px 2px 2px rgba(0,0,0,0.03));
+    }
+  </style>
+</head>
+<body class="h-screen flex flex-col">
+<header class="w-full top-0 sticky z-50 bg-[#faf7f5]/80 backdrop-blur-md flex justify-between items-center px-lg py-sm border-b border-[#e5ddd8]/50">
+<div class="flex items-center gap-md">
+<h1 class="text-headline-md font-bold text-[#4a3a35] tracking-tight">PS-004: Metamorphic Synthesis</h1>
+<div class="flex items-center gap-xs ml-lg">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#b05e41] opacity-40"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-[#b05e41]"></span>
+</span>
+<span class="font-data-sm text-data-sm text-[#8c6c5a]">Tactile sync - v1.0.4</span>
+</div>
+</div>
+<div class="flex items-center gap-md">
+<div class="flex bg-[#f1edec] p-1 rounded-full clay-inset">
+<button class="px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm" id="adminBtn" onclick="setRole('admin')">ORCHESTRATOR</button>
+<button class="px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] hover:text-[#4a3a35] rounded-full transition-all" id="viewerBtn" onclick="setRole('viewer')">OBSERVER</button>
+</div>
+<div class="flex items-center gap-sm">
+<span class="material-symbols-outlined text-[#8c6c5a] cursor-pointer hover:bg-[#f1edec] p-2 rounded-full transition-colors">notifications</span>
+<div class="w-8 h-8 rounded-full overflow-hidden border-2 border-white shadow-sm ring-1 ring-[#e5ddd8]">
+<img class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDtb-yRBR3qHDQC9m-Fzz3xF9qQW1VMoy4jlX_p1qpAqqgr2ueiLzbXtO10msJTQjdL7UAVZrk064zA-rQlmH2HPIDuhNcjp0mjtx0P3PhtsZukT6tOnYzH7WeSRV4m_pxeF0jB8zFNTYndBVEAffpHE5qt4ILajls4p3HrjVO1DJQzTDMC7dMmvXt5OymclRcKBRT0gDNRpFy5IzcrN45zSy-wj5VYLzzO-lwXHWkug9AcBwTSLlgBLv3QEjQFPRaJw9OKVTBhONHb"/>
+</div>
+</div>
+</div>
+</header>
+<main class="flex-1 flex overflow-hidden">
+<!-- Left Column: Clay Network -->
+<section class="w-3/5 flex flex-col border-r border-[#e5ddd8]/50 relative bg-[#faf7f5]">
+<div class="flex-1 relative overflow-hidden">
+<!-- SVG Connections Layer -->
+<svg class="absolute inset-0 w-full h-full pointer-events-none">
+<path class="liquid-string opacity-40" d="M 50% 50% Q 30% 30% 15% 15%"></path>
+<path class="liquid-string opacity-30" d="M 50% 50% Q 70% 30% 85% 15%"></path>
+<path class="liquid-string opacity-20" d="M 50% 50% Q 60% 70% 50% 90%"></path>
+<path class="liquid-string opacity-10" d="M 50% 50% Q 80% 60% 85% 80%"></path>
+</svg>
+<!-- Central Node: The Source - HIGHLIGHTED -->
+<div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 floating">
+<div class="clay-node clay-node-active blob w-64 h-64 flex flex-col items-center justify-center p-md text-center">
+<span class="material-symbols-outlined text-[#b05e41] text-[40px] mb-sm">grain</span>
+<span class="font-label-caps text-label-caps text-[#8c6c5a]">CORE MASS</span>
+<p class="font-headline-md text-[#4a3a35] font-bold">Trauma Cluster</p>
+<span class="font-data-sm text-[#b05e41] mt-1">Status: Active</span>
+</div>
+</div>
+<!-- Perimeter Nodes -->
+<div class="absolute left-[10%] top-[10%] z-20">
+<div class="clay-node clay-node-active blob-alt w-40 h-40 flex flex-col items-center justify-center p-sm text-center">
+<span class="material-symbols-outlined text-[#b05e41] text-[24px]">adjust</span>
+<p class="font-body-md font-bold text-[#4a3a35]">ICU-02</p>
+<span class="font-label-caps text-[#b05e41] text-[10px]">OPTIMUM</span>
+</div>
+</div>
+<div class="absolute right-[12%] top-[12%] z-20">
+<div class="clay-node blob w-32 h-32 flex flex-col items-center justify-center p-sm text-center opacity-60">
+<p class="font-body-md font-bold text-[#8c6c5a]">ICU-01</p>
+<span class="font-label-caps text-[#a67c52] text-[10px]">RESERVED</span>
+</div>
+</div>
+<div class="absolute right-[15%] bottom-[20%] z-20">
+<div class="clay-node blob-alt w-36 h-36 flex flex-col items-center justify-center p-sm text-center">
+<p class="font-body-md font-bold text-[#4a3a35]">Vent-03</p>
+<span class="font-label-caps text-[#8c6c5a] text-[10px]">STANDBY</span>
+</div>
+</div>
+<div class="absolute left-[30%] bottom-[10%] z-20">
+<div class="clay-node blob w-28 h-28 flex flex-col items-center justify-center p-sm text-center opacity-50">
+<p class="font-body-md font-bold text-[#8c6c5a] text-[12px]">Staff-A</p>
+</div>
+</div>
+</div>
+<!-- Activity Feed -->
+<div class="h-64 bg-[#faf7f5] border-t border-[#e5ddd8]/50 flex flex-col p-lg custom-scrollbar overflow-y-auto">
+<div class="flex items-center gap-sm mb-lg text-[#8c6c5a]">
+<span class="material-symbols-outlined text-[18px]">waves</span>
+<span class="font-label-caps">SIGNAL HARMONY</span>
+</div>
+<div class="space-y-6 relative ml-2 pl-6">
+<div class="relative">
+<div class="absolute -left-[32px] top-1 w-3 h-3 rounded-full bg-[#fdfaf8] border-2 border-[#b05e41] shadow-sm"></div>
+<p class="font-body-md text-[#4a3a35] font-medium">Re-negotiated allocation successful</p>
+<span class="text-data-sm text-[#8c6c5a]">10:52:06 • ICU-02 Node Finalized</span>
+</div>
+<div class="relative">
+<div class="absolute -left-[32px] top-1 w-3 h-3 rounded-full bg-[#fdfaf8] border-2 border-[#e5ddd8] shadow-sm"></div>
+<p class="font-body-md text-[#8c6c5a] font-medium">Fluid dependency recalculated</p>
+<span class="text-data-sm text-[#a67c52]">10:52:05 • ICU-01 bypassed</span>
+</div>
+</div>
+</div>
+<!-- Controls -->
+<div class="p-lg border-t border-[#e5ddd8]/50 flex gap-md">
+<button class="clay-node px-lg py-3 text-[#b05e41] rounded-full font-label-caps text-label-caps flex items-center gap-sm hover:text-[#8c4b34] transition-all">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+          NEW SYNTHESIS
+        </button>
+<button class="clay-inset px-lg py-3 text-[#8c6c5a] rounded-full font-label-caps text-label-caps flex items-center gap-sm hover:text-[#4a3a35] transition-all">
+<span class="material-symbols-outlined text-[18px]">restart_alt</span>
+          RESET FLOW
+        </button>
+</div>
+</section>
+<!-- Right Column: Decision Details -->
+<section class="w-2/5 flex flex-col p-xl gap-xl bg-[#fdf1ed]/20 overflow-y-auto custom-scrollbar">
+<!-- Decision Inspector -->
+<div class="clay-card p-xl">
+<div class="flex justify-between items-start mb-lg">
+<div class="flex flex-col">
+<span class="font-label-caps text-[#8c6c5a] mb-1 uppercase tracking-widest">Synthesis Core</span>
+<h2 class="font-headline-md text-[#4a3a35]">REQ-04: Trauma</h2>
+</div>
+<div class="clay-inset px-md py-1 text-[#b05e41] font-data-sm text-[11px] font-bold">
+            LOCKED
+          </div>
+</div>
+<div class="space-y-lg mb-xl">
+<div class="space-y-3">
+<div class="flex justify-between text-data-sm text-[#8c6c5a]">
+<span>URGENCY</span>
+<span class="font-bold text-[#b05e41]">90%</span>
+</div>
+<div class="w-full clay-inset h-3 p-0.5 overflow-hidden">
+<div class="h-full w-[90%] rounded-full bg-[#b05e41]/40"></div>
+</div>
+</div>
+<div class="space-y-3">
+<div class="flex justify-between text-data-sm text-[#8c6c5a]">
+<span>AVAILABILITY</span>
+<span class="font-bold text-[#a67c52]">75%</span>
+</div>
+<div class="w-full clay-inset h-3 p-0.5 overflow-hidden">
+<div class="h-full w-[75%] rounded-full bg-[#a67c52]/30"></div>
+</div>
+</div>
+</div>
+<div class="p-lg clay-inset flex items-center justify-between border border-[#b05e41]/10">
+<span class="font-label-caps text-[#8c6c5a]">OPTIMAL SCORE</span>
+<span class="font-data-lg text-[#b05e41]">9.412</span>
+</div>
+</div>
+<!-- Narrative -->
+<div class="clay-card p-xl bg-gradient-to-br from-[#fdfaf8] to-[#fef1ed]">
+<div class="flex items-center gap-sm mb-md text-[#a67c52]">
+<span class="material-symbols-outlined text-[20px]">bubble_chart</span>
+<span class="font-label-caps">Morphic Insight</span>
+</div>
+<p class="font-body-md text-[#4a3a35] leading-relaxed italic">
+          "ICU-02 merged as the optimal host following the collapse of ICU-01's staffing matrix. The metamorphic alignment shows 98% compatibility with current trauma requirements."
+        </p>
+</div>
+<!-- Comparison Matrix -->
+<div class="flex-1 clay-card overflow-hidden">
+<div class="p-md px-lg flex justify-between items-center border-b border-[#e5ddd8]/50">
+<span class="font-label-caps text-[#8c6c5a]">CANDIDATE NODES</span>
+</div>
+<div class="divide-y divide-[#e5ddd8]/30">
+<div class="flex justify-between items-center p-lg bg-[#b05e41]/5 hover:bg-[#b05e41]/10 transition-colors">
+<span class="font-body-md font-bold text-[#b05e41]">ICU-02 (Optimum)</span>
+<span class="font-data-sm text-[#b05e41] font-bold">9.412</span>
+</div>
+<div class="flex justify-between items-center p-lg hover:bg-[#f1edec]/40 transition-colors">
+<span class="font-body-md text-[#4a3a35]">ICU-01</span>
+<span class="font-data-sm text-[#8c6c5a]">8.901</span>
+</div>
+<div class="flex justify-between items-center p-lg opacity-40">
+<span class="font-body-md text-[#8c6c5a]">OR-02</span>
+<span class="font-data-sm text-[#a67c52]">7.240</span>
+</div>
+</div>
+</div>
+</section>
+</main>
+<script>
+    function setRole(role) {
+      const adminBtn = document.getElementById('adminBtn');
+      const viewerBtn = document.getElementById('viewerBtn');
+      const controlBtns = document.querySelectorAll('.clay-node');
+
+      if (role === 'viewer') {
+        adminBtn.className = "px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] hover:text-[#4a3a35] rounded-full transition-all";
+        viewerBtn.className = "px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm";
+        controlBtns.forEach(btn => {
+          btn.classList.add('opacity-40', 'pointer-events-none');
+        });
+      } else {
+        viewerBtn.className = "px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] hover:text-[#4a3a35] rounded-full transition-all";
+        adminBtn.className = "px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm";
+        controlBtns.forEach(btn => {
+          btn.classList.remove('opacity-40', 'pointer-events-none');
+        });
+      }
+    }
+  </script>
+</body></html>
