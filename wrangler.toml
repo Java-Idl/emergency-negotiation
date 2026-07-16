@@ -5,7 +5,7 @@ compatibility_date = "2024-04-03"
 [[d1_databases]]
 binding = "DB"
 database_name = "emergency_db"
-database_id = "1f1f9d5f-3543-42f8-a799-ed45fe3a5961"
+database_id = "234a2419-efb0-4dd4-b34f-e6892ab2e7cd"
 
 [[durable_objects.bindings]]
 name = "NEGOTIATION"
