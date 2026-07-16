@@ -71,7 +71,7 @@ export class NegotiationCoordinator extends DurableObject {
     try {
       const bidsInfo = Array.from(this.ctx.storage.sql.exec("PRAGMA table_info(bids)"));
       const hasRoundNum = bidsInfo.some(col => col.name === "round_num");
-      
+
       const resInfo = Array.from(this.ctx.storage.sql.exec("PRAGMA table_info(resources)"));
       const hasSubtype = resInfo.some(col => col.name === "subtype");
 
@@ -252,7 +252,7 @@ export class NegotiationCoordinator extends DurableObject {
     const bids = Array.from(this.ctx.storage.sql.exec("SELECT * FROM bids"));
     const decisions = Array.from(this.ctx.storage.sql.exec("SELECT * FROM decisions ORDER BY created_at DESC"));
     const negotiation_rounds = Array.from(this.ctx.storage.sql.exec("SELECT * FROM negotiation_rounds ORDER BY timestamp ASC"));
-    
+
     const envRows = Array.from(this.ctx.storage.sql.exec("SELECT * FROM environment"));
     const envMap = {};
     envRows.forEach(row => {
@@ -300,8 +300,7 @@ Analyze the scenario and incoming request, and determine the optimal weights (w_
 Rules:
 1. The weights must be positive floats.
 2. The weights must sum to exactly 1.0.
-3. Provide your output strictly as a JSON object, with no markdown formatting:
-{"w_urgency": float, "w_avail": float, "w_dist": float, "reason": "text explaining the clinical/operational justification"}
+3. Provide your output with no markdown formatting: text explaining the clinical/operational justification"}
 
 Examples:
 - In gridlock/severe traffic, increase w_dist (distance weight) to prioritize nearby resources.
@@ -727,7 +726,7 @@ Answer rules:
             "UPDATE requests SET status = 'PREEMPTED', allocated_resource_id = NULL WHERE id = ?",
             lock.preemptedRequestId
           );
-          
+
           const otherResources = Array.from(
             this.ctx.storage.sql.exec(
               "SELECT id FROM resources WHERE allocated_to = ?",
@@ -1155,7 +1154,7 @@ export default {
       const req = doState.requests.find(r => r.id === decision.request_id);
       const winRes = doState.resources.find(r => r.id === decision.winning_resource_id);
       const rounds = doState.negotiation_rounds.filter(r => r.request_id === decision.request_id);
-      
+
       const scenarioContext = doState.env.scenario_context || "Standard Operations";
       const weights = JSON.parse(doState.env.weights || "{}");
 
