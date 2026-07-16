@@ -186,40 +186,146 @@
     }
 
     @keyframes dash {
-      to {
-        stroke-dashoffset: -28;
-      }
+      to { stroke-dashoffset: -28; }
+    }
+
+    /* Page Tab Navigation */
+    .page-tab-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 16px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      transition: all 0.2s ease;
+      color: theme('colors.secondary');
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .page-tab-btn:hover { color: #4a3a35; background: theme('colors.surface-container'); }
+    .page-tab-btn.active {
+      background: theme('colors.primary');
+      color: theme('colors.on-primary');
+      box-shadow: 0 2px 8px rgba(176,94,65,0.3);
+    }
+    .page-tab-btn.active:hover { background: #8c4b34; }
+
+    /* Page panels */
+    .page-panel { display: none; flex: 1; overflow: hidden; }
+    .page-panel.active { display: flex; }
+
+    /* Registry grid cards */
+    .resource-card {
+      background: theme('colors.surface-container-lowest');
+      border-radius: 20px;
+      border: 1.5px solid theme('colors.outline-variant');
+      padding: 16px 18px;
+      transition: box-shadow 0.2s, border-color 0.2s, transform 0.15s;
+      cursor: default;
+    }
+    .resource-card:hover {
+      box-shadow: 8px 8px 20px theme('colors.node-shadow-dark'), -4px -4px 12px theme('colors.node-shadow-light');
+      border-color: theme('colors.outline');
+      transform: translateY(-1px);
+    }
+    .resource-card.status-occupied { border-color: theme('colors.error'); background: #fff5f5; }
+    .resource-card.status-standby  { border-color: theme('colors.outline-variant'); background: #f0fff4; }
+
+    /* Requests table rows */
+    .req-row {
+      display: grid;
+      grid-template-columns: 120px 140px 90px 90px 1fr 120px;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 20px;
+      border-bottom: 1px solid theme('colors.outline-variant');
+      font-size: 13px;
+      transition: background 0.15s;
+    }
+    .req-row:hover { background: #fdf8f6; }
+    .req-row.header {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: theme('colors.secondary');
+      background: theme('colors.surface-container-low');
+      border-radius: 14px 14px 0 0;
+      border-bottom: 2px solid theme('colors.outline');
+    }
+
+    /* Stats summary bar */
+    .stat-chip {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 14px 24px;
+      background: theme('colors.surface-container-lowest');
+      border-radius: 20px;
+      border: 1.5px solid theme('colors.outline-variant');
+      min-width: 100px;
+      box-shadow: 6px 6px 16px theme('colors.node-shadow-dark'), -4px -4px 10px theme('colors.node-shadow-light');
+    }
+    .urgency-badge {
+      display: inline-block;
+      width: 44px;
+      height: 6px;
+      border-radius: 9999px;
+      background: linear-gradient(to right, #fcd34d, #f97316, theme('colors.primary'));
     }
   </style>
 </head>
 <body class="h-screen flex flex-col">
   <!-- Header -->
-  <header class="w-full top-0 sticky z-40 bg-[#faf7f5]/80 backdrop-blur-md flex justify-between items-center px-lg py-sm border-b border-[#e5ddd8]/50">
-    <div class="flex items-center gap-md">
-      <h1 class="text-headline-md font-bold text-[#4a3a35] tracking-tight">Emergency Resource Reallocation Network</h1>
-      <div class="flex items-center gap-xs ml-lg">
-        <span class="relative flex h-2 w-2">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#b05e41] opacity-40"></span>
-          <span class="relative inline-flex rounded-full h-2 w-2 bg-[#b05e41]"></span>
-        </span>
-        <span class="font-data-sm text-data-sm text-[#8c6c5a]">Local Node Connectivity: ACTIVE</span>
+  <header class="w-full top-0 sticky z-40 bg-[#faf7f5]/80 backdrop-blur-md border-b border-[#e5ddd8]/50">
+    <div class="flex justify-between items-center px-lg py-sm">
+      <div class="flex items-center gap-md">
+        <h1 class="text-headline-md font-bold text-[#4a3a35] tracking-tight">Emergency Resource Reallocation Network</h1>
+        <div class="flex items-center gap-xs ml-lg">
+          <span class="relative flex h-2 w-2">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#b05e41] opacity-40"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-[#b05e41]"></span>
+          </span>
+          <span class="font-data-sm text-data-sm text-[#8c6c5a]">Local Node Connectivity: ACTIVE</span>
+        </div>
+        <!-- Database Explorer Button -->
+        <button class="px-md py-1.5 bg-[#f1edec] hover:bg-[#e5ddd8] text-[#8c6c5a] hover:text-[#4a3a35] font-label-caps text-[10px] rounded-full transition-all border border-[#e5ddd8] shadow-sm ml-lg flex items-center gap-xs" id="btnDbExplorer" onclick="toggleDbExplorer()">
+          <span class="material-symbols-outlined text-[14px]">database</span>DB Explorer
+        </button>
       </div>
-      <!-- Database Explorer Button -->
-      <button class="px-md py-1.5 bg-[#f1edec] hover:bg-[#e5ddd8] text-[#8c6c5a] hover:text-[#4a3a35] font-label-caps text-[10px] rounded-full transition-all border border-[#e5ddd8] shadow-sm ml-lg flex items-center gap-xs" id="btnDbExplorer" onclick="toggleDbExplorer()">
-        <span class="material-symbols-outlined text-[14px]">database</span>DB Explorer
+      <div class="flex items-center gap-md">
+        <div class="flex bg-[#f1edec] p-1 rounded-full clay-inset" id="roleSelector">
+          <button class="px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] rounded-full transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none" id="adminBtn" onclick="trySetRole('admin')">Orchestrator Mode (Admin)</button>
+          <button class="px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none" id="viewerBtn" onclick="trySetRole('viewer')">Observer Mode (Read-Only)</button>
+        </div>
+      </div>
+    </div>
+    <!-- Page Tab Navigation -->
+    <nav class="flex items-center gap-xs px-lg pb-sm overflow-x-auto">
+      <button class="page-tab-btn active" id="tab-dashboard" onclick="switchPage('dashboard')">
+        <span class="material-symbols-outlined" style="font-size:15px">hub</span> Dashboard
       </button>
-    </div>
-    <div class="flex items-center gap-md">
-      <div class="flex bg-[#f1edec] p-1 rounded-full clay-inset" id="roleSelector">
-        <button class="px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] rounded-full transition-all focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none" id="adminBtn" onclick="trySetRole('admin')">Orchestrator Mode (Admin)</button>
-        <button class="px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none" id="viewerBtn" onclick="trySetRole('viewer')">Observer Mode (Read-Only)</button>
-      </div>
-    </div>
+      <button class="page-tab-btn" id="tab-registry" onclick="switchPage('registry')">
+        <span class="material-symbols-outlined" style="font-size:15px">inventory_2</span> Resource Registry
+      </button>
+      <button class="page-tab-btn" id="tab-requests" onclick="switchPage('requests')">
+        <span class="material-symbols-outlined" style="font-size:15px">assignment_late</span> Pending Requests
+        <span id="navPendingBadge" class="hidden ml-1 bg-white text-[#b05e41] text-[9px] font-extrabold px-1.5 py-0.5 rounded-full leading-none">0</span>
+      </button>
+    </nav>
   </header>
 
-  <main class="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden">
+  <main class="flex-1 flex flex-col overflow-hidden">
+
+    <!-- ========== PAGE: DASHBOARD ========== -->
+    <div class="page-panel active flex-row" id="page-dashboard">
     <!-- Left Column: Resource Network Visualization -->
-    <section class="w-full lg:w-3/5 min-h-[600px] lg:min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-[#e5ddd8]/50 relative bg-[#faf7f5]">
+    <section class="w-full lg:w-3/5 min-h-[600px] lg:min-h-0 flex flex-col border-b lg:border-b-0 lg:border-r border-[#e5ddd8]/50 relative bg-[#faf7f5]">    
       
       <!-- Scenario Console -->
       <div class="absolute left-md top-md z-30 flex items-center gap-sm bg-[#faf7f5]/90 backdrop-blur-md px-md py-2 rounded-full border border-[#e5ddd8] shadow-sm">
@@ -394,6 +500,83 @@
         </div>
       </div>
     </section>
+    </div><!-- /page-dashboard -->
+
+    <!-- ========== PAGE: RESOURCE REGISTRY ========== -->
+    <div class="page-panel flex-col" id="page-registry">
+      <div class="flex-1 overflow-y-auto custom-scrollbar p-xl">
+        <!-- Stats Bar -->
+        <div class="flex flex-wrap gap-md mb-xl" id="registryStats">
+          <!-- populated by JS -->
+        </div>
+        <!-- Filter Row -->
+        <div class="flex flex-wrap items-center gap-md mb-lg">
+          <div class="flex items-center gap-xs bg-surface-container rounded-full px-md py-2 clay-inset flex-1 min-w-[200px] max-w-xs">
+            <span class="material-symbols-outlined text-secondary text-[18px]">search</span>
+            <input id="registrySearch" type="text" placeholder="Search resource, name, location…" oninput="renderRegistry()" class="bg-transparent border-none outline-none text-sm text-[#4a3a35] w-full placeholder-secondary">
+          </div>
+          <select id="registryTypeFilter" onchange="renderRegistry()" class="clay-inset px-md py-2 text-sm text-[#4a3a35] border-0 outline-none rounded-full bg-surface-container cursor-pointer">
+            <option value="">All Types</option>
+            <option value="Operating Room">Operating Room</option>
+            <option value="ICU Bed">ICU Bed</option>
+            <option value="Staff">Staff</option>
+            <option value="Equipment">Equipment</option>
+            <option value="Emergency Facility">Emergency Facility</option>
+          </select>
+          <select id="registryStatusFilter" onchange="renderRegistry()" class="clay-inset px-md py-2 text-sm text-[#4a3a35] border-0 outline-none rounded-full bg-surface-container cursor-pointer">
+            <option value="">All Statuses</option>
+            <option value="STANDBY">Standby</option>
+            <option value="OCCUPIED">Occupied</option>
+          </select>
+          <span class="font-label-caps text-[10px] text-secondary ml-auto" id="registryCount">0 resources</span>
+        </div>
+        <!-- Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-md" id="registryGrid">
+          <!-- populated by JS -->
+        </div>
+      </div>
+    </div><!-- /page-registry -->
+
+    <!-- ========== PAGE: PENDING REQUESTS ========== -->
+    <div class="page-panel flex-col" id="page-requests">
+      <div class="flex-1 overflow-y-auto custom-scrollbar p-xl">
+        <!-- Summary chips -->
+        <div class="flex flex-wrap gap-md mb-xl" id="requestsStats">
+          <!-- populated by JS -->
+        </div>
+        <!-- Filter Row -->
+        <div class="flex flex-wrap items-center gap-md mb-lg">
+          <div class="flex items-center gap-xs bg-surface-container rounded-full px-md py-2 clay-inset flex-1 min-w-[200px] max-w-xs">
+            <span class="material-symbols-outlined text-secondary text-[18px]">search</span>
+            <input id="requestsSearch" type="text" placeholder="Search by ID, type, patient…" oninput="renderRequestsPage()" class="bg-transparent border-none outline-none text-sm text-[#4a3a35] w-full placeholder-secondary">
+          </div>
+          <select id="requestsStatusFilter" onchange="renderRequestsPage()" class="clay-inset px-md py-2 text-sm text-[#4a3a35] border-0 outline-none rounded-full bg-surface-container cursor-pointer">
+            <option value="">All Statuses</option>
+            <option value="PENDING">Pending</option>
+            <option value="NEGOTIATING">Negotiating</option>
+            <option value="LOCKED">Locked</option>
+            <option value="PREEMPTED">Preempted</option>
+            <option value="RESOLVED">Resolved</option>
+          </select>
+          <span class="font-label-caps text-[10px] text-secondary ml-auto" id="requestsCount">0 requests</span>
+        </div>
+        <!-- Table -->
+        <div class="clay-card overflow-hidden flex flex-col">
+          <div class="req-row header">
+            <span>Request ID</span>
+            <span>Patient / Incident</span>
+            <span>Type</span>
+            <span>Urgency</span>
+            <span>Details</span>
+            <span>Actions</span>
+          </div>
+          <div id="requestsTableBody" class="divide-y divide-[#f0ecea] overflow-y-auto custom-scrollbar" style="max-height: calc(100vh - 340px)">
+            <!-- populated by JS -->
+          </div>
+        </div>
+      </div>
+    </div><!-- /page-requests -->
+
   </main>
 
   <!-- Database Explorer Modal -->
@@ -453,38 +636,100 @@
     </div>
   </div>
 
-  <!-- New Synthesis Modal -->
+  <!-- New Synthesis Modal (Enhanced) -->
   <div id="synthesisModal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#4a3a35]/20 backdrop-blur-sm hidden opacity-0 transition-all duration-300">
-    <div class="clay-card w-[420px] p-xl flex flex-col relative transform scale-95 transition-transform duration-300">
+    <div class="clay-card w-[520px] p-xl flex flex-col relative transform scale-95 transition-transform duration-300 max-h-[90vh] overflow-y-auto custom-scrollbar">
       <h3 class="text-headline-md font-bold text-[#4a3a35] mb-sm">Stage New Emergency</h3>
-      <p class="font-body-md text-[#8c6c5a] mb-lg">Define parameters to stage or allocate emergency resource needs.</p>
+      <p class="font-body-md text-[#8c6c5a] mb-lg">Enter incident and patient details to stage an emergency resource request.</p>
       
       <div class="space-y-md mb-xl">
-        <div class="space-y-xs">
-          <label for="synthType" class="font-label-caps text-[#8c6c5a] text-[10px]">EMERGENCY REALLOCATION TYPE</label>
-          <select id="synthType" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
-            <option value="Trauma">Trauma Cluster (Needs OR, Surgeon, Anesthesiologist, Ventilator)</option>
-            <option value="Operating Room">Operating Room (Needs Room, Surgeon, Anesthesiologist)</option>
-            <option value="ICU Bed">ICU Bed (Needs Bed, Nurse)</option>
-            <option value="Ventilator">Ventilator (Equipment Node)</option>
-            <option value="Staff">Medical Personnel</option>
-            <option value="ER Bay">ER Trauma Bay (Needs ER Bay, ER Doctor)</option>
-          </select>
-        </div>
-        <div class="space-y-xs">
-          <div class="flex justify-between">
-            <label for="synthUrgency" class="font-label-caps text-[#8c6c5a] text-[10px]">URGENCY VALUE</label>
-            <span class="font-data-sm text-[#b05e41]" id="synthUrgencyVal">90%</span>
+        <!-- Patient / Incident Info -->
+        <div class="p-md bg-primary-container border border-outline-variant/60 rounded-2xl space-y-md">
+          <span class="font-label-caps text-[10px] text-[#b05e41] flex items-center gap-xs"><span class="material-symbols-outlined text-[14px]">person_alert</span> PATIENT & INCIDENT INFORMATION</span>
+          <div class="grid grid-cols-2 gap-md">
+            <div class="space-y-xs">
+              <label for="synthPatientName" class="font-label-caps text-secondary text-[10px]">PATIENT NAME</label>
+              <input type="text" id="synthPatientName" placeholder="e.g. John Doe" class="w-full clay-inset px-md py-2.5 text-sm text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-primary/50 outline-none rounded-xl">
+            </div>
+            <div class="space-y-xs">
+              <label for="synthPatientAge" class="font-label-caps text-secondary text-[10px]">AGE</label>
+              <input type="number" id="synthPatientAge" placeholder="e.g. 45" min="0" max="150" class="w-full clay-inset px-md py-2.5 text-sm text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-primary/50 outline-none rounded-xl">
+            </div>
           </div>
-          <input type="range" id="synthUrgency" min="10" max="100" value="90" oninput="document.getElementById('synthUrgencyVal').innerText = this.value + '%'" class="w-full h-2 bg-[#f1edec] rounded-lg appearance-none cursor-pointer accent-[#b05e41] focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none">
+          <div class="grid grid-cols-2 gap-md">
+            <div class="space-y-xs">
+              <label for="synthIncidentLocation" class="font-label-caps text-secondary text-[10px]">INCIDENT LOCATION</label>
+              <input type="text" id="synthIncidentLocation" placeholder="e.g. ER Bay 3, Floor 1" class="w-full clay-inset px-md py-2.5 text-sm text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-primary/50 outline-none rounded-xl">
+            </div>
+            <div class="space-y-xs">
+              <label for="synthArrivalMode" class="font-label-caps text-secondary text-[10px]">ARRIVAL MODE</label>
+              <select id="synthArrivalMode" class="w-full clay-inset px-md py-2.5 text-sm text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-primary/50 outline-none rounded-xl">
+                <option value="Ambulance">Ambulance</option>
+                <option value="Walk-in">Walk-in</option>
+                <option value="Helicopter">Helicopter</option>
+                <option value="Police Transfer">Police Transfer</option>
+                <option value="Internal Transfer">Internal Transfer</option>
+              </select>
+            </div>
+          </div>
+          <div class="space-y-xs">
+            <label for="synthDescription" class="font-label-caps text-secondary text-[10px]">INCIDENT DESCRIPTION</label>
+            <textarea id="synthDescription" rows="2" placeholder="Brief description of the emergency condition…" class="w-full clay-inset px-md py-2.5 text-sm text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-primary/50 outline-none rounded-xl resize-none"></textarea>
+          </div>
+        </div>
+
+        <!-- Resource Request -->
+        <div class="p-md bg-surface-container-lowest border border-outline-variant/60 rounded-2xl space-y-md">
+          <span class="font-label-caps text-[10px] text-[#b05e41] flex items-center gap-xs"><span class="material-symbols-outlined text-[14px]">medical_services</span> RESOURCE REQUEST</span>
+          <div class="space-y-xs">
+            <label for="synthType" class="font-label-caps text-secondary text-[10px]">REQUIRED RESOURCE TYPE</label>
+            <select id="synthType" class="w-full clay-inset px-md py-3 text-sm text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-primary/50 outline-none rounded-2xl">
+              <option value="Trauma">Trauma Cluster (Needs OR, Surgeon, Anesthesiologist, Ventilator)</option>
+              <option value="Operating Room">Operating Room (Needs Room, Surgeon, Anesthesiologist)</option>
+              <option value="ICU Bed">ICU Bed (Needs Bed, Nurse)</option>
+              <option value="Ventilator">Ventilator (Equipment Node)</option>
+              <option value="Staff">Medical Personnel</option>
+              <option value="ER Bay">ER Trauma Bay (Needs ER Bay, ER Doctor)</option>
+            </select>
+          </div>
+          <div class="space-y-xs">
+            <div class="flex justify-between">
+              <label for="synthUrgency" class="font-label-caps text-secondary text-[10px]">URGENCY SCORE</label>
+              <span class="font-data-sm text-[#b05e41] font-bold" id="synthUrgencyVal">90%</span>
+            </div>
+            <input type="range" id="synthUrgency" min="10" max="100" value="90" oninput="updateUrgencySlider(this.value)" class="w-full h-2 bg-surface-container rounded-lg appearance-none cursor-pointer accent-[#b05e41] focus-visible:ring-2 focus-visible:ring-primary/50 outline-none">
+            <div class="flex justify-between text-[9px] text-secondary font-semibold px-1">
+              <span>Low (10)</span><span>Moderate (50)</span><span>Critical (100)</span>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-md">
+            <div class="space-y-xs">
+              <label for="synthRequestingDept" class="font-label-caps text-secondary text-[10px]">REQUESTING DEPARTMENT</label>
+              <select id="synthRequestingDept" class="w-full clay-inset px-md py-2.5 text-sm text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-primary/50 outline-none rounded-xl">
+                <option value="Emergency">Emergency Department</option>
+                <option value="Surgery">Surgery</option>
+                <option value="ICU">Intensive Care Unit</option>
+                <option value="Cardiology">Cardiology</option>
+                <option value="Neurology">Neurology</option>
+                <option value="Pediatrics">Pediatrics</option>
+                <option value="Oncology">Oncology</option>
+              </select>
+            </div>
+            <div class="space-y-xs">
+              <label for="synthRequestingDoctor" class="font-label-caps text-secondary text-[10px]">REQUESTING PHYSICIAN</label>
+              <input type="text" id="synthRequestingDoctor" placeholder="e.g. Dr. Patel" class="w-full clay-inset px-md py-2.5 text-sm text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-primary/50 outline-none rounded-xl">
+            </div>
+          </div>
         </div>
       </div>
-
+ 
       <div class="flex gap-sm">
-        <button class="clay-inset px-md py-3 flex-1 text-[#8c6c5a] font-label-caps text-label-caps hover:text-[#4a3a35] transition-all outline-none rounded-full" onclick="closeNegotiateModal()">CANCEL</button>
-        <button class="clay-node px-md py-3 flex-1 text-[#a67c52] font-label-caps text-label-caps hover:text-[#4a3a35] transition-all outline-none rounded-full" onclick="addRequest(true)">ADD PENDING</button>
-        <button class="clay-node px-md py-3 flex-1 text-white bg-[#b05e41] font-label-caps text-label-caps hover:bg-[#8c4b34] transition-all outline-none rounded-full shadow-md" onclick="addRequest(false)">ALLOCATE NOW</button>
+        <button class="clay-inset px-md py-3 flex-1 text-secondary font-label-caps text-label-caps hover:text-[#4a3a35] transition-all outline-none rounded-full" onclick="closeNegotiateModal()">CANCEL</button>
+        <button class="clay-node px-md py-3 flex-1 text-tertiary font-label-caps text-label-caps hover:text-[#4a3a35] transition-all outline-none rounded-full" onclick="addRequest(true)">ADD PENDING</button>
+        <button class="clay-node px-md py-3 flex-1 text-white bg-primary font-label-caps text-label-caps hover:bg-[#8c4b34] transition-all outline-none rounded-full shadow-md" onclick="addRequest(false)">ALLOCATE NOW</button>
       </div>
+    </div>
+  </div>
     </div>
   </div>
 
@@ -553,6 +798,7 @@
     let selectedGroupAgentId = null;
     let isNegotiating = false;
     let currentDbTab = 'resources';
+    let currentPage = 'dashboard';
     
     // Store drag coordinates persistently
     let nodePositions = {};
@@ -565,6 +811,22 @@
       { id: "group_equipment", type: "Equipment", name: "Equipment Agent", icon: "airwave", color: "text-amber-600" },
       { id: "group_er", type: "Emergency Facility", name: "ER Facility Agent", icon: "domain", color: "text-indigo-600" }
     ];
+
+    const typeIcons = {
+      "Operating Room": "door_front",
+      "ICU Bed": "hotel",
+      "Staff": "medical_services",
+      "Equipment": "airwave",
+      "Emergency Facility": "domain"
+    };
+
+    const typeColors = {
+      "Operating Room": "#059669",
+      "ICU Bed": "#2563eb",
+      "Staff": "#7c3aed",
+      "Equipment": "#d97706",
+      "Emergency Facility": "#4338ca"
+    };
 
     // Subtype mapping for dynamic option population
     const subtypeMapping = {
@@ -582,6 +844,215 @@
       if (type === "Equipment") return "group_equipment";
       if (type === "Emergency Facility") return "group_er";
       return null;
+    }
+
+    // ===== Page Switching =====
+    function switchPage(page) {
+      currentPage = page;
+      ['dashboard','registry','requests'].forEach(p => {
+        const panel = document.getElementById(`page-${p}`);
+        const btn   = document.getElementById(`tab-${p}`);
+        if (p === page) {
+          panel.classList.add('active');
+          btn.classList.add('active');
+        } else {
+          panel.classList.remove('active');
+          btn.classList.remove('active');
+        }
+      });
+      if (page === 'registry')  renderRegistry();
+      if (page === 'requests') renderRequestsPage();
+    }
+
+    function updateUrgencySlider(val) {
+      document.getElementById('synthUrgencyVal').innerText = val + '%';
+    }
+
+    // ===== Resource Registry Render =====
+    function renderRegistry() {
+      if (!systemState) return;
+      const search  = (document.getElementById('registrySearch')?.value || '').toLowerCase();
+      const typeF   = document.getElementById('registryTypeFilter')?.value || '';
+      const statusF = document.getElementById('registryStatusFilter')?.value || '';
+
+      let resources = systemState.resources;
+      if (typeF)   resources = resources.filter(r => r.type === typeF);
+      if (statusF) resources = resources.filter(r => r.status === statusF || (statusF === 'STANDBY' && r.status === 'AVAILABLE'));
+      if (search)  resources = resources.filter(r =>
+        r.id.toLowerCase().includes(search) ||
+        r.name.toLowerCase().includes(search) ||
+        r.location.toLowerCase().includes(search) ||
+        r.type.toLowerCase().includes(search) ||
+        r.subtype.toLowerCase().includes(search)
+      );
+
+      document.getElementById('registryCount').innerText = `${resources.length} resource${resources.length !== 1 ? 's' : ''}`;
+
+      // Stats bar
+      const all = systemState.resources;
+      const occupied = all.filter(r => r.status === 'OCCUPIED').length;
+      const standby  = all.filter(r => r.status === 'STANDBY' || r.status === 'AVAILABLE').length;
+      const statsBar = document.getElementById('registryStats');
+      statsBar.innerHTML = [
+        { label: 'Total Resources', val: all.length, icon: 'inventory_2', textClass: 'text-primary' },
+        { label: 'Available',       val: standby,    icon: 'check_circle', textClass: 'text-green-600' },
+        { label: 'Occupied',        val: occupied,   icon: 'block',        textClass: 'text-red-600' },
+        { label: 'Utilisation',     val: all.length ? Math.round(occupied / all.length * 100) + '%' : '0%', icon: 'donut_large', textClass: 'text-amber-600' }
+      ].map(s => `
+        <div class="stat-chip">
+          <span class="material-symbols-outlined text-2xl mb-1 ${s.textClass}">${s.icon}</span>
+          <span class="text-2xl font-extrabold tracking-tight ${s.textClass}">${s.val}</span>
+          <span class="font-label-caps text-[9px] text-secondary mt-0.5">${s.label}</span>
+        </div>
+      `).join('');
+
+      // Grid
+      const grid = document.getElementById('registryGrid');
+      if (resources.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center text-[#8c6c5a] italic py-16 text-sm">No resources match your filters.</div>`;
+        return;
+      }
+      grid.innerHTML = resources.map(r => {
+        const isOccupied = r.status === 'OCCUPIED';
+        const deps = JSON.parse(r.dependencies_json || '[]');
+        const icon = typeIcons[r.type] || 'category';
+        const iconColor = typeColors[r.type] || '#8c6c5a';
+        const statusBadge = isOccupied
+          ? `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[9px] font-bold">OCCUPIED</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-green-100 text-green-700 text-[9px] font-bold">STANDBY</span>`;
+        const allocHtml = isOccupied && r.allocated_to
+          ? `<div class="text-[11px] text-[#8c6c5a] mt-1">→ Allocated to <strong class="text-[#b05e41]">${r.allocated_to}</strong></div>`
+          : '';
+        const depsHtml = deps.length
+          ? `<div class="mt-2 flex flex-wrap gap-1">${deps.map(d => `<span class="px-1.5 py-0.5 bg-[#f1edec] text-[#8c6c5a] text-[9px] rounded-full font-semibold">${d}</span>`).join('')}</div>`
+          : '';
+        return `
+          <div class="resource-card ${isOccupied ? 'status-occupied' : 'status-standby'}">
+            <div class="flex items-start justify-between mb-2">
+              <div class="flex items-center gap-sm">
+                <span class="material-symbols-outlined text-2xl" style="color:${iconColor}">${icon}</span>
+                <div>
+                  <div class="font-bold text-sm text-[#4a3a35]">${r.id}</div>
+                  <div class="text-[10px] text-[#8c6c5a]">${r.subtype}</div>
+                </div>
+              </div>
+              ${statusBadge}
+            </div>
+            <div class="font-semibold text-[13px] text-[#4a3a35] mb-0.5">${r.name}</div>
+            <div class="text-[11px] text-[#8c6c5a] flex items-center gap-1"><span class="material-symbols-outlined text-[13px]">location_on</span>${r.location}</div>
+            ${allocHtml}
+            ${depsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ===== Requests Page Render =====
+    function renderRequestsPage() {
+      if (!systemState) return;
+      const search  = (document.getElementById('requestsSearch')?.value || '').toLowerCase();
+      const statusF = document.getElementById('requestsStatusFilter')?.value || '';
+
+      let reqs = [...systemState.requests].sort((a,b) => b.created_at - a.created_at);
+      if (statusF) reqs = reqs.filter(r => r.status === statusF);
+      if (search)  reqs = reqs.filter(r =>
+        r.id.toLowerCase().includes(search) ||
+        r.type.toLowerCase().includes(search) ||
+        (r.patient_name || '').toLowerCase().includes(search) ||
+        (r.description || '').toLowerCase().includes(search)
+      );
+
+      document.getElementById('requestsCount').innerText = `${reqs.length} request${reqs.length !== 1 ? 's' : ''}`;
+
+      // Stats
+      const all = systemState.requests;
+      const pending     = all.filter(r => r.status === 'PENDING').length;
+      const locked      = all.filter(r => r.status === 'LOCKED').length;
+      const resolved    = all.filter(r => r.status === 'RESOLVED').length;
+      const preempted   = all.filter(r => r.status === 'PREEMPTED').length;
+      const statsEl = document.getElementById('requestsStats');
+      statsEl.innerHTML = [
+        { label: 'Total',     val: all.length, icon: 'list_alt',     textClass: 'text-primary' },
+        { label: 'Pending',   val: pending,    icon: 'pending',      textClass: 'text-amber-600' },
+        { label: 'Locked',    val: locked,     icon: 'lock',         textClass: 'text-green-600' },
+        { label: 'Resolved',  val: resolved,   icon: 'check_circle', textClass: 'text-blue-600' },
+        { label: 'Preempted', val: preempted,  icon: 'swap_horiz',   textClass: 'text-red-600' },
+      ].map(s => `
+        <div class="stat-chip">
+          <span class="material-symbols-outlined text-2xl mb-1 ${s.textClass}">${s.icon}</span>
+          <span class="text-2xl font-extrabold tracking-tight ${s.textClass}">${s.val}</span>
+          <span class="font-label-caps text-[9px] text-secondary mt-0.5">${s.label}</span>
+        </div>
+      `).join('');
+
+      // Pending badge in nav
+      const badge = document.getElementById('navPendingBadge');
+      if (pending > 0) {
+        badge.innerText = pending;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+
+      const tbody = document.getElementById('requestsTableBody');
+      if (reqs.length === 0) {
+        tbody.innerHTML = `<div class="text-center text-[#8c6c5a] italic py-16 text-sm">No requests match your filters.</div>`;
+        return;
+      }
+
+      tbody.innerHTML = reqs.map(req => {
+        const statusColors = {
+          PENDING:     'bg-amber-100 text-amber-800',
+          NEGOTIATING: 'bg-blue-100 text-blue-800',
+          LOCKED:      'bg-green-100 text-green-700',
+          PREEMPTED:   'bg-red-100 text-red-700',
+          RESOLVED:    'bg-gray-100 text-gray-600',
+        };
+        const sc = statusColors[req.status] || 'bg-gray-100 text-gray-600';
+        const badge = `<span class="px-2 py-0.5 rounded-full ${sc} text-[9px] font-bold">${req.status}</span>`;
+
+        // Urgency bar
+        const urgencyWidth = req.urgency + '%';
+        const urgBgClass = req.urgency >= 80 ? 'bg-primary' : req.urgency >= 50 ? 'bg-tertiary' : 'bg-emerald-600';
+        const urgTextClass = req.urgency >= 80 ? 'text-[#b05e41]' : req.urgency >= 50 ? 'text-tertiary' : 'text-emerald-600';
+        const urgBar = `
+          <div class="flex items-center gap-2">
+            <div class="flex-1 bg-surface-container rounded-full h-1.5 overflow-hidden">
+              <div style="width:${urgencyWidth}" class="h-full rounded-full transition-all ${urgBgClass}"></div>
+            </div>
+            <span class="font-bold text-[11px] ${urgTextClass}">${req.urgency}%</span>
+          </div>`;
+
+        const patientName = req.patient_name || '—';
+        const description = req.description ? `<div class="text-[10px] text-secondary truncate max-w-[220px]" title="${req.description}">${req.description}</div>` : '';
+        const allocRes    = req.allocated_resource_id ? `<div class="text-[10px] text-secondary">Resource: <strong class="text-primary">${req.allocated_resource_id}</strong></div>` : '';
+
+        let actions = '';
+        if (currentRole === 'admin') {
+          if (req.status === 'LOCKED') {
+            actions = `<button onclick="releaseRequest('${req.id}')" class="px-3 py-1 bg-green-600 text-white text-[10px] font-bold rounded-full hover:bg-green-700 transition-all shadow-sm">RELEASE</button>`;
+          } else if (req.status === 'PENDING' || req.status === 'PREEMPTED') {
+            actions = `<button onclick="negotiateRequest('${req.id}');switchPage('dashboard')" class="px-3 py-1 bg-primary text-white text-[10px] font-bold rounded-full hover:bg-[#8c4b34] transition-all shadow-sm">NEGOTIATE</button>`;
+          }
+        }
+
+        return `
+          <div class="req-row">
+            <div>
+              <div class="font-bold text-[#4a3a35] text-xs font-data-sm">${req.id}</div>
+              <div class="text-[10px] text-secondary">${new Date(req.created_at).toLocaleTimeString()}</div>
+            </div>
+            <div>
+              <div class="font-semibold text-[13px] text-[#4a3a35]">${patientName}</div>
+              ${description}
+            </div>
+            <div class="font-semibold text-[12px] text-[#4a3a35]">${req.type}</div>
+            <div>${urgBar}</div>
+            <div>${allocRes}${badge}</div>
+            <div>${actions}</div>
+          </div>
+        `;
+      }).join('');
     }
 
     // Run setup on load
@@ -626,6 +1097,7 @@
           btn.classList.remove('opacity-40', 'pointer-events-none');
           btn.disabled = false;
         });
+        document.getElementById('btnDbExplorer')?.classList.remove('hidden');
       } else {
         adminBtn.className = "px-md py-1 font-label-caps text-label-caps text-[#8c6c5a] hover:text-[#4a3a35] rounded-full transition-all";
         viewerBtn.className = "px-md py-1 font-label-caps text-label-caps bg-[#fdfaf8] text-[#b05e41] rounded-full shadow-sm";
@@ -633,6 +1105,7 @@
           btn.classList.add('opacity-40', 'pointer-events-none');
           btn.disabled = true;
         });
+        document.getElementById('btnDbExplorer')?.classList.add('hidden');
       }
     }
 
@@ -728,6 +1201,7 @@
 
     // SQLite Database Explorer Controls
     function toggleDbExplorer() {
+      if (currentRole !== 'admin') return;
       const modal = document.getElementById("dbExplorerModal");
       modal.classList.remove("hidden");
       setTimeout(() => {
@@ -962,6 +1436,18 @@
         inspectDecision(dec);
       } else {
         clearInspector();
+      }
+
+      // Keep live pages updated if currently viewing them
+      if (currentPage === 'registry')  renderRegistry();
+      if (currentPage === 'requests') renderRequestsPage();
+
+      // Always update the nav pending badge
+      const pending = systemState.requests.filter(r => r.status === 'PENDING' || r.status === 'PREEMPTED' || r.status === 'NEGOTIATING').length;
+      const navBadge = document.getElementById('navPendingBadge');
+      if (navBadge) {
+        navBadge.innerText = pending;
+        pending > 0 ? navBadge.classList.remove('hidden') : navBadge.classList.add('hidden');
       }
     }
 
@@ -1634,16 +2120,25 @@
     // Add request to pending queue or immediately negotiate
     async function addRequest(isPendingOnly) {
       if (currentRole !== 'admin') return;
-      const type = document.getElementById("synthType").value;
-      const urgency = document.getElementById("synthUrgency").value;
+      const type              = document.getElementById("synthType").value;
+      const urgency           = document.getElementById("synthUrgency").value;
+      const patient_name      = document.getElementById("synthPatientName")?.value?.trim() || '';
+      const patient_age       = document.getElementById("synthPatientAge")?.value || '';
+      const incident_location = document.getElementById("synthIncidentLocation")?.value?.trim() || '';
+      const arrival_mode      = document.getElementById("synthArrivalMode")?.value || '';
+      const description       = document.getElementById("synthDescription")?.value?.trim() || '';
+      const requesting_dept   = document.getElementById("synthRequestingDept")?.value || '';
+      const requesting_doctor = document.getElementById("synthRequestingDoctor")?.value?.trim() || '';
       closeNegotiateModal();
+
+      const extraMeta = { patient_name, patient_age, incident_location, arrival_mode, description, requesting_dept, requesting_doctor };
 
       if (isPendingOnly) {
         try {
           const res = await fetch("/api/queue/add", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ type, urgency })
+            body: JSON.stringify({ type, urgency, ...extraMeta })
           });
           if (res.ok) {
             pollState();
@@ -1669,7 +2164,7 @@
           const res = await fetch("/api/negotiate", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ type, urgency })
+            body: JSON.stringify({ type, urgency, ...extraMeta })
           });
           if (res.ok) {
             const decision = await res.json();

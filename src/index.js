@@ -43,13 +43,65 @@ async function verifySession(cookieHeader, secret) {
   return { username, role };
 }
 
-// Helper to hash password (SHA-256)
-async function hashPassword(password) {
+// Helper to hash password using PBKDF2 (100,000 iterations of SHA-256)
+async function pbkdf2Hash(password, saltHex, iterations = 100000) {
   const encoder = new TextEncoder();
-  const hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(password));
-  return Array.from(new Uint8Array(hashBuffer))
+  const baseKey = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    { name: "PBKDF2" },
+    false,
+    ["deriveBits"]
+  );
+
+  let salt;
+  if (saltHex) {
+    salt = new Uint8Array(saltHex.length / 2);
+    for (let i = 0; i < salt.length; i++) {
+      salt[i] = parseInt(saltHex.substring(i * 2, i * 2 + 2), 16);
+    }
+  } else {
+    salt = crypto.getRandomValues(new Uint8Array(16));
+  }
+
+  const derivedBits = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: salt,
+      iterations: iterations,
+      hash: "SHA-256"
+    },
+    baseKey,
+    256 // 32 bytes
+  );
+
+  const hashHex = Array.from(new Uint8Array(derivedBits))
     .map(b => b.toString(16).padStart(2, "0"))
     .join("");
+  const actualSaltHex = Array.from(salt)
+    .map(b => b.toString(16).padStart(2, "0"))
+    .join("");
+  return `pbkdf2:${iterations}:${actualSaltHex}:${hashHex}`;
+}
+
+// Verify password (supports PBKDF2 and legacy SHA-256)
+async function verifyPassword(password, storedHash) {
+  if (storedHash.startsWith("pbkdf2:")) {
+    const parts = storedHash.split(":");
+    if (parts.length !== 4) return false;
+    const [_, iterationsStr, saltHex, hashHex] = parts;
+    const iterations = parseInt(iterationsStr);
+    const computed = await pbkdf2Hash(password, saltHex, iterations);
+    return computed === storedHash;
+  } else {
+    // Legacy SHA-256
+    const encoder = new TextEncoder();
+    const hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(password));
+    const legacyHash = Array.from(new Uint8Array(hashBuffer))
+      .map(b => b.toString(16).padStart(2, "0"))
+      .join("");
+    return legacyHash === storedHash;
+  }
 }
 
 // Helper to get Durable Object stub
@@ -841,17 +893,100 @@ Answer rules:
   }
 }
 
+// Simple memory-based IP rate limiting for API endpoints
+const ipLimits = new Map();
+function isRateLimited(ip, limit = 60, windowMs = 60 * 1000) {
+  const now = Date.now();
+  if (!ipLimits.has(ip)) {
+    ipLimits.set(ip, []);
+  }
+  const timestamps = ipLimits.get(ip).filter(t => now - t < windowMs);
+  if (timestamps.length >= limit) {
+    return true;
+  }
+  timestamps.push(now);
+  ipLimits.set(ip, timestamps);
+  return false;
+}
+
+// Generate secure fallback session secret in memory if not set in environment
+let memorySecret = "";
+function getSecret(env) {
+  if (env.SECRET) return env.SECRET;
+  if (!memorySecret) {
+    const arr = new Uint8Array(32);
+    crypto.getRandomValues(arr);
+    memorySecret = Array.from(arr).map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+  return memorySecret;
+}
+
 // ----------------- Worker Routing -----------------
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
-    const secret = env.SECRET || "emergency-negotiation-secret-987";
+    const secret = getSecret(env);
+
+    const clientIp = request.headers.get("CF-Connecting-IP") || "anonymous";
+
+    // 1. IP Rate Limiting for API routes
+    if (url.pathname.startsWith("/api/")) {
+      const isHighOverhead = ["/api/negotiate", "/api/queue/negotiate", "/api/explain"].includes(url.pathname);
+      const limit = isHighOverhead ? 10 : 60;
+      if (isRateLimited(clientIp, limit)) {
+        return new Response(JSON.stringify({ error: "Rate limit exceeded. Please try again later." }), {
+          status: 429,
+          headers: { "Content-Type": "application/json" }
+        });
+      }
+    }
+
+    // 2. CSRF Protection for state-modifying POST requests (except login)
+    if (request.method === "POST" && url.pathname.startsWith("/api/") && url.pathname !== "/api/auth/login") {
+      const origin = request.headers.get("Origin");
+      if (origin) {
+        try {
+          const originUrl = new URL(origin);
+          const isLocalhost = (host) => host === "localhost" || host.startsWith("localhost:") || host === "127.0.0.1" || host.startsWith("127.0.0.1:");
+          if (originUrl.host !== url.host && !isLocalhost(originUrl.host)) {
+            return new Response(JSON.stringify({ error: "CSRF verification failed: Origin mismatch" }), {
+              status: 403,
+              headers: { "Content-Type": "application/json" }
+            });
+          }
+        } catch (e) {
+          return new Response(JSON.stringify({ error: "CSRF verification failed: Invalid Origin" }), {
+            status: 403,
+            headers: { "Content-Type": "application/json" }
+          });
+        }
+      }
+    }
+
+    // 3. Dynamic CORS Origin checking (Credentials Safe)
+    let allowedOrigin = url.origin;
+    const originHeader = request.headers.get("Origin");
+    if (originHeader) {
+      try {
+        const originUrl = new URL(originHeader);
+        const isLocalhost = (host) => host === "localhost" || host.startsWith("localhost:") || host === "127.0.0.1" || host.startsWith("127.0.0.1:");
+        if (originUrl.host === url.host || isLocalhost(originUrl.host)) {
+          allowedOrigin = originHeader;
+        }
+      } catch (e) {}
+    }
+
+    const corsHeaders = {
+      "Access-Control-Allow-Origin": allowedOrigin,
+      "Access-Control-Allow-Credentials": "true",
+      "Content-Type": "application/json"
+    };
 
     // Handle CORS preflight
     if (request.method === "OPTIONS") {
       return new Response(null, {
         headers: {
-          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Origin": allowedOrigin,
           "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Cookie",
           "Access-Control-Allow-Credentials": "true"
@@ -895,13 +1030,6 @@ export default {
     // Get session
     const sessionUser = await verifySession(request.headers.get("Cookie"), secret);
 
-    // Setup CORS headers
-    const corsHeaders = {
-      "Access-Control-Allow-Origin": url.origin || "*", // Allow credentials or fallback
-      "Access-Control-Allow-Credentials": "true",
-      "Content-Type": "application/json"
-    };
-
     // Helper to log audit actions
     const logAudit = async (user, action, target) => {
       try {
@@ -923,27 +1051,42 @@ export default {
     if (url.pathname === "/api/auth/login" && request.method === "POST") {
       try {
         const { username, password } = await request.json();
-        const hash = await hashPassword(password);
 
         // Fetch user from D1
         const dbUser = await env.DB.prepare("SELECT * FROM users WHERE username = ?")
           .bind(username)
           .first();
 
-        if (dbUser && dbUser.password_hash === hash) {
-          const expires = Date.now() + 86400 * 1000;
-          const dataToSign = `${username}:${dbUser.role}:${expires}`;
-          const sig = await signData(dataToSign, secret);
-          const sessionVal = encodeURIComponent(`${dataToSign}:${sig}`);
-
-          await logAudit(dbUser, "USER_LOGIN", username);
-
-          return new Response(JSON.stringify({ success: true, user: { username, role: dbUser.role } }), {
-            headers: {
-              ...corsHeaders,
-              "Set-Cookie": `session=${sessionVal}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400`
+        if (dbUser) {
+          const isValid = await verifyPassword(password, dbUser.password_hash);
+          if (isValid) {
+            // Automatically upgrade password hash from legacy SHA-256 to PBKDF2 on successful login
+            if (!dbUser.password_hash.startsWith("pbkdf2:")) {
+              const upgradedHash = await pbkdf2Hash(password);
+              try {
+                await env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?")
+                  .bind(upgradedHash, dbUser.id)
+                  .run();
+                console.log(`Password hash upgraded to PBKDF2 for user: ${username}`);
+              } catch (dbErr) {
+                console.error("Failed to upgrade password hash:", dbErr);
+              }
             }
-          });
+
+            const expires = Date.now() + 86400 * 1000;
+            const dataToSign = `${username}:${dbUser.role}:${expires}`;
+            const sig = await signData(dataToSign, secret);
+            const sessionVal = encodeURIComponent(`${dataToSign}:${sig}`);
+
+            await logAudit(dbUser, "USER_LOGIN", username);
+
+            return new Response(JSON.stringify({ success: true, user: { username, role: dbUser.role } }), {
+              headers: {
+                ...corsHeaders,
+                "Set-Cookie": `session=${sessionVal}; Path=/; HttpOnly; SameSite=Strict; Max-Age=86400`
+              }
+            });
+          }
         }
 
         return new Response(JSON.stringify({ error: "Invalid credentials" }), {
@@ -963,7 +1106,7 @@ export default {
       return new Response(JSON.stringify({ success: true }), {
         headers: {
           ...corsHeaders,
-          "Set-Cookie": `session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
+          "Set-Cookie": `session=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0`
         }
       });
     }
@@ -978,6 +1121,12 @@ export default {
 
     // Get Combined State
     if (url.pathname === "/api/state" && request.method === "GET") {
+      if (!sessionUser) {
+        return new Response(JSON.stringify({ error: "Unauthorized. Session cookie required." }), {
+          status: 401,
+          headers: corsHeaders
+        });
+      }
       const doStub = getNegotiationStub(env);
       const doState = await doStub.getState();
 
