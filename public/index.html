@@ -136,13 +136,13 @@
     }
 
     .clay-node-active {
-      background: #fef1ed;
-      box-shadow: 
-        12px 12px 24px #d8c8c0,
+      background: #f4f3f2;
+      box-shadow:
+        12px 12px 24px #d6d3d1,
         -12px -12px 24px #ffffff,
         inset 4px 4px 8px rgba(255,255,255,0.8),
-        inset -4px -4px 8px rgba(176, 94, 65, 0.05);
-      border: 1px solid rgba(176, 94, 65, 0.3);
+        inset -4px -4px 8px rgba(80, 80, 80, 0.05);
+      border: 1px solid rgba(80, 80, 80, 0.3);
     }
 
     .clay-node:hover {
@@ -179,7 +179,7 @@
     }
 
     .flowing-path {
-      stroke: #b05e41;
+      stroke: #57534e;
       stroke-width: 5;
       stroke-dasharray: 8 6;
       animation: dash 1.5s linear infinite;
@@ -243,10 +243,10 @@
         <!-- Central Node: The Source (Shrunk to w-40 h-40 to prevent overlaps) -->
         <div class="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 z-10 floating" id="coreNodeContainer">
           <div class="clay-node blob w-40 h-40 flex flex-col items-center justify-center p-sm text-center" id="coreNode">
-            <span class="material-symbols-outlined text-[#b05e41] text-[30px] mb-xs" id="coreIcon">grain</span>
-            <span class="font-label-caps text-[9px] text-[#8c6c5a]" id="coreLabel">EMERGENCY HUB</span>
+            <span class="material-symbols-outlined text-gray-600 text-[30px] mb-xs" id="coreIcon">grain</span>
+            <span class="font-label-caps text-[9px] text-gray-500" id="coreLabel">EMERGENCY HUB</span>
             <p class="font-body-md text-[#4a3a35] font-bold text-sm leading-snug" id="coreTitle">System Idle</p>
-            <span class="font-data-sm text-[9px] text-[#b05e41] mt-0.5" id="coreStatus">Awaiting Trigger</span>
+            <span class="font-data-sm text-[9px] text-gray-600 mt-0.5" id="coreStatus">Awaiting Trigger</span>
           </div>
         </div>
 
@@ -488,6 +488,47 @@
     </div>
   </div>
 
+  <!-- Human-in-the-Loop Approval Modal -->
+  <div id="approvalModal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#4a3a35]/20 backdrop-blur-sm hidden opacity-0 transition-all duration-300">
+    <div class="clay-card w-[460px] p-xl flex flex-col relative transform scale-95 transition-transform duration-300">
+      <h3 class="text-headline-md font-bold text-[#4a3a35] mb-sm">Review Proposed Allocation</h3>
+      <p class="font-body-md text-[#8c6c5a] mb-lg">The agent negotiation has produced a recommendation. A human must approve, override, or reject it before anything is locked.</p>
+
+      <div class="space-y-md mb-lg">
+        <div class="clay-inset p-md rounded-2xl space-y-1">
+          <div class="flex justify-between items-center">
+            <span class="font-label-caps text-[#8c6c5a] text-[10px]">REQUEST</span>
+            <span id="approvalReqMeta" class="font-data-sm text-[#4a3a35] text-xs"></span>
+          </div>
+          <div class="flex justify-between items-center">
+            <span class="font-label-caps text-[#8c6c5a] text-[10px]">PROPOSED RESOURCE</span>
+            <span id="approvalProposedResource" class="font-body-md font-bold text-[#4a3a35] text-sm"></span>
+          </div>
+        </div>
+
+        <div id="approvalPreemptionsBox" class="clay-inset p-md rounded-2xl hidden">
+          <span class="font-label-caps text-[#b05e41] text-[10px]">PLANNED PREEMPTIONS</span>
+          <ul id="approvalPreemptionsList" class="text-xs text-[#8c6c5a] mt-1 space-y-1 list-disc list-inside"></ul>
+        </div>
+
+        <div class="space-y-xs">
+          <label for="overrideResourceSelect" class="font-label-caps text-[#8c6c5a] text-[10px]">OVERRIDE WITH A DIFFERENT CANDIDATE (OPTIONAL)</label>
+          <select id="overrideResourceSelect" class="w-full clay-inset px-md py-3 text-body-md text-[#4a3a35] border-0 focus-visible:ring-2 focus-visible:ring-[#b05e41]/50 outline-none rounded-2xl">
+            <option value="">— keep proposed resource —</option>
+          </select>
+        </div>
+
+        <div id="approvalError" class="text-error font-data-sm text-[12px] hidden"></div>
+      </div>
+
+      <div class="flex gap-sm">
+        <button class="clay-inset px-md py-3 flex-1 text-red-600 font-label-caps text-label-caps hover:text-red-800 transition-all outline-none rounded-full" onclick="finalizeApproval('reject')">REJECT</button>
+        <button class="clay-node px-md py-3 flex-1 text-[#4a3a35] font-label-caps text-label-caps hover:text-[#1e100e] transition-all outline-none rounded-full" onclick="finalizeApproval('override')">OVERRIDE</button>
+        <button class="clay-node px-md py-3 flex-1 text-white bg-[#b05e41] font-label-caps text-label-caps hover:bg-[#8c4b34] transition-all outline-none rounded-full shadow-md" onclick="finalizeApproval('approve')">APPROVE</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Create Resource Modal -->
   <div id="resourceModal" class="fixed inset-0 z-50 flex items-center justify-center bg-[#4a3a35]/20 backdrop-blur-sm hidden opacity-0 transition-all duration-300">
     <div class="clay-card w-[450px] p-xl flex flex-col relative transform scale-95 transition-transform duration-300">
@@ -552,6 +593,7 @@
     let selectedDecisionId = null;
     let selectedGroupAgentId = null;
     let isNegotiating = false;
+    let currentApprovalRequestId = null;
     let currentDbTab = 'resources';
     
     // Store drag coordinates persistently
@@ -559,11 +601,11 @@
 
     // Static definition of 5 Group Agents
     const groupAgents = [
-      { id: "group_or", type: "Operating Room", name: "Operating Room Agent", icon: "door_front", color: "text-emerald-600" },
-      { id: "group_icu", type: "ICU Bed", name: "ICU Bed Agent", icon: "hotel", color: "text-blue-600" },
-      { id: "group_staff", type: "Staff", name: "Staff Agent", icon: "medical_services", color: "text-purple-600" },
-      { id: "group_equipment", type: "Equipment", name: "Equipment Agent", icon: "airwave", color: "text-amber-600" },
-      { id: "group_er", type: "Emergency Facility", name: "ER Facility Agent", icon: "domain", color: "text-indigo-600" }
+      { id: "group_or", type: "Operating Room", name: "Operating Room Agent", icon: "door_front", color: "text-gray-600" },
+      { id: "group_icu", type: "ICU Bed", name: "ICU Bed Agent", icon: "hotel", color: "text-gray-600" },
+      { id: "group_staff", type: "Staff", name: "Staff Agent", icon: "medical_services", color: "text-gray-600" },
+      { id: "group_equipment", type: "Equipment", name: "Equipment Agent", icon: "airwave", color: "text-gray-600" },
+      { id: "group_er", type: "Emergency Facility", name: "ER Facility Agent", icon: "domain", color: "text-gray-600" }
     ];
 
     // Subtype mapping for dynamic option population
@@ -741,6 +783,106 @@
       document.getElementById("resId").value = "";
       document.getElementById("resName").value = "";
       document.getElementById("resLocation").value = "";
+    }
+
+    // Human-in-the-loop: review a negotiated proposal before anything locks.
+    function openApprovalModal(requestId) {
+      if (currentRole !== 'admin') return;
+      const req = systemState && systemState.requests.find(r => r.id === requestId);
+      if (!req || req.status !== 'AWAITING_APPROVAL') return;
+
+      currentApprovalRequestId = requestId;
+      document.getElementById("approvalReqMeta").innerText = `${req.id} • ${req.type} • Urgency ${req.urgency}`;
+      document.getElementById("approvalProposedResource").innerText = req.proposed_resource_id || "—";
+
+      const allLocks = req.planned_preemptions_json ? JSON.parse(req.planned_preemptions_json) : [];
+      const preemptions = allLocks.filter(p => p.preemption);
+      const box = document.getElementById("approvalPreemptionsBox");
+      const list = document.getElementById("approvalPreemptionsList");
+      list.innerHTML = "";
+      if (preemptions.length > 0) {
+        preemptions.forEach(p => {
+          const li = document.createElement("li");
+          li.innerText = `${p.resourceId} reallocated from ${p.preemptedRequestId} — ${p.justification}`;
+          list.appendChild(li);
+        });
+        box.classList.remove("hidden");
+      } else {
+        box.classList.add("hidden");
+      }
+
+      // Override candidates: other non-bypassed bids from the same proposed round.
+      const select = document.getElementById("overrideResourceSelect");
+      select.innerHTML = `<option value="">— keep proposed resource —</option>`;
+      const roundBids = (systemState.bids || []).filter(b =>
+        b.request_id === requestId &&
+        b.round_num === req.proposed_round_num &&
+        b.resource_id !== req.proposed_resource_id &&
+        b.status !== 'BYPASSED'
+      );
+      roundBids.forEach(b => {
+        const opt = document.createElement("option");
+        opt.value = b.resource_id;
+        opt.innerText = `${b.resource_id} (score ${b.score.toFixed(3)})`;
+        select.appendChild(opt);
+      });
+
+      document.getElementById("approvalError").classList.add("hidden");
+
+      const modal = document.getElementById("approvalModal");
+      modal.classList.remove("hidden");
+      setTimeout(() => {
+        modal.classList.add("opacity-100");
+        modal.querySelector(".clay-card").classList.remove("scale-95");
+      }, 50);
+    }
+
+    function closeApprovalModal() {
+      const modal = document.getElementById("approvalModal");
+      modal.classList.remove("opacity-100");
+      modal.querySelector(".clay-card").classList.add("scale-95");
+      setTimeout(() => modal.classList.add("hidden"), 300);
+      currentApprovalRequestId = null;
+    }
+
+    async function finalizeApproval(action) {
+      if (currentRole !== 'admin' || !currentApprovalRequestId) return;
+      const errorEl = document.getElementById("approvalError");
+      errorEl.classList.add("hidden");
+
+      const overrideResourceId = document.getElementById("overrideResourceSelect").value;
+      if (action === 'override' && !overrideResourceId) {
+        errorEl.innerText = "Select a resource to override with first.";
+        errorEl.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/decision/finalize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            requestId: currentApprovalRequestId,
+            action,
+            overrideResourceId: action === 'override' ? overrideResourceId : undefined
+          })
+        });
+        const result = await res.json();
+        if (res.ok && result.success) {
+          closeApprovalModal();
+          pollState();
+        } else {
+          // Keep the modal open (e.g. an override target that's no longer
+          // viable) so the admin can pick another candidate without losing
+          // context.
+          errorEl.innerText = result.error || "Action failed.";
+          errorEl.classList.remove("hidden");
+          pollState();
+        }
+      } catch (e) {
+        errorEl.innerText = "Gateway communication error.";
+        errorEl.classList.remove("hidden");
+      }
     }
 
     // SQLite Database Explorer Controls (admin only)
@@ -1129,24 +1271,24 @@
         const occupied = groupResources.filter(r => r.status === 'OCCUPIED').length;
 
         let statusText = "STANDBY";
-        let statusTextClass = "text-[#b05e41] font-bold";
+        let statusTextClass = "text-gray-700 font-bold";
         let nodeClass = "clay-node blob w-24 h-24 flex flex-col items-center justify-center p-xs text-center cursor-move";
 
         if (total === 0) {
           statusText = "INACTIVE";
-          statusTextClass = "text-[#8c6c5a]";
+          statusTextClass = "text-gray-400";
           nodeClass += " opacity-40";
         } else if (occupied === total) {
           statusText = "EXHAUSTED";
-          statusTextClass = "text-red-500 font-bold";
+          statusTextClass = "text-gray-900 font-bold";
           nodeClass += " opacity-65";
         } else if (occupied > 0) {
           statusText = `PARTIAL (${occupied}/${total})`;
-          statusTextClass = "text-amber-600 font-semibold";
-          nodeClass += " clay-node-active border-amber-400";
+          statusTextClass = "text-gray-600 font-semibold";
+          nodeClass += " clay-node-active border-gray-400";
         } else {
           statusText = `STANDBY (${total})`;
-          statusTextClass = "text-green-600 font-bold";
+          statusTextClass = "text-gray-700 font-bold";
           nodeClass += " clay-node-active";
         }
 
@@ -1239,7 +1381,7 @@
 
         const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
         path.setAttribute("class", "liquid-string");
-        path.setAttribute("stroke", link.color || "#a67c52");
+        path.setAttribute("stroke", link.color || "#78716c");
         path.setAttribute("stroke-dasharray", "5 5");
         path.setAttribute("stroke-width", "3");
         path.setAttribute("d", `M ${fx} ${fy} L ${tx} ${ty}`);
@@ -1252,15 +1394,15 @@
       const container = document.getElementById("queueContainer");
       if (!container || !systemState) return;
 
-      const queuedRequests = systemState.requests.filter(r => r.status === 'PENDING' || r.status === 'PREEMPTED' || r.status === 'NEGOTIATING' || r.status === 'LOCKED');
-      
+      const queuedRequests = systemState.requests.filter(r => r.status === 'PENDING' || r.status === 'PREEMPTED' || r.status === 'NEGOTIATING' || r.status === 'AWAITING_APPROVAL' || r.status === 'LOCKED');
+
       const currentFingerprint = JSON.stringify(queuedRequests.map(r => ({ id: r.id, status: r.status, urgency: r.urgency })));
       if (lastQueueFingerprint === currentFingerprint) {
         return;
       }
       lastQueueFingerprint = currentFingerprint;
 
-      const pendingCount = systemState.requests.filter(r => r.status === 'PENDING' || r.status === 'PREEMPTED' || r.status === 'NEGOTIATING').length;
+      const pendingCount = systemState.requests.filter(r => r.status === 'PENDING' || r.status === 'PREEMPTED' || r.status === 'NEGOTIATING' || r.status === 'AWAITING_APPROVAL').length;
       const badge = document.getElementById("queueCount");
       badge.innerText = `${pendingCount} PENDING`;
 
@@ -1281,6 +1423,8 @@
           statusBadge = `<span class="px-2 py-0.5 rounded-full bg-red-100 text-red-800 text-[9px] font-bold" title="Preempted by a higher priority case!">PREEMPTED</span>`;
         } else if (req.status === 'NEGOTIATING') {
           statusBadge = `<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[9px] font-bold animate-pulse">NEGOTIATING</span>`;
+        } else if (req.status === 'AWAITING_APPROVAL') {
+          statusBadge = `<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[9px] font-bold animate-pulse">AWAITING APPROVAL</span>`;
         } else if (req.status === 'LOCKED') {
           statusBadge = `<span class="px-2 py-0.5 rounded-full bg-green-100 text-green-800 text-[9px] font-bold">LOCKED</span>`;
         }
@@ -1289,6 +1433,8 @@
         if (currentRole === 'admin') {
           if (req.status === 'LOCKED') {
             actionBtn = `<button onclick="releaseRequest('${req.id}')" class="px-3 py-1 bg-green-600 text-white text-[10px] font-bold rounded-full hover:bg-green-700 transition-all shadow-sm">RELEASE</button>`;
+          } else if (req.status === 'AWAITING_APPROVAL') {
+            actionBtn = `<button onclick="openApprovalModal('${req.id}')" class="px-3 py-1 bg-purple-600 text-white text-[10px] font-bold rounded-full hover:bg-purple-700 transition-all shadow-sm">REVIEW</button>`;
           } else if (req.status !== 'NEGOTIATING') {
             actionBtn = `<button onclick="negotiateRequest('${req.id}')" class="px-3 py-1 bg-[#b05e41] text-white text-[10px] font-bold rounded-full hover:bg-[#8c4b34] transition-all shadow-sm">NEGOTIATE</button>`;
           }
@@ -1453,7 +1599,10 @@
         
         let scoreText = parseFloat(bid.score).toFixed(4);
         const breakdown = JSON.parse(bid.breakdown_json || "{}");
-        const hoverTitle = `Urgency Contribution: ${breakdown.urgency_contrib}\nAvailability Contribution: ${breakdown.availability_contrib}\nDistance Contribution: ${breakdown.distance_contrib}\nDistance: ${breakdown.distance || 'N/A'}`;
+        let hoverTitle = `Urgency Contribution: ${breakdown.urgency_contrib}\nAvailability Contribution: ${breakdown.availability_contrib}\nDistance Contribution: ${breakdown.distance_contrib}\nDistance: ${breakdown.distance || 'N/A'}`;
+        if (breakdown.ai_justification) {
+          hoverTitle += `\n\nAgent AI Reasoning (confidence ${breakdown.ai_confidence}): ${breakdown.ai_justification}\nPre-AI score: ${breakdown.pre_ai_score}`;
+        }
 
         let labelStatusText = `R${bid.round_num}`;
         if (isWinner) {
@@ -1684,7 +1833,7 @@
         coreTitle.innerText = "Broadcasting...";
         coreStatus.innerText = `REQ: ${type}`;
         coreIcon.innerText = "sensors";
-        coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[30px] mb-xs animate-pulse";
+        coreIcon.className = "material-symbols-outlined text-gray-600 text-[30px] mb-xs animate-pulse";
 
         try {
           const res = await fetch("/api/negotiate", {
@@ -1696,15 +1845,22 @@
             const decision = await res.json();
             const stateRes = await fetch("/api/state");
             systemState = await stateRes.json();
-            
+
             const rounds = systemState.negotiation_rounds.filter(r => r.request_id === decision.requestId);
             const bids = systemState.bids.filter(b => b.request_id === decision.requestId);
-            const decObj = systemState.decisions.find(d => d.id === decision.decisionId);
+            // Propose no longer inserts a `decisions` row — build the object
+            // animateNegotiation needs directly from the propose response.
+            const decObj = {
+              winning_resource_id: decision.winning_resource_id,
+              round_num: decision.round_num,
+              downstream_impact_json: JSON.stringify(decision.preemptions || [])
+            };
 
             await animateNegotiation(decObj, rounds, bids);
             isNegotiating = false;
             resetCoreNode();
             renderState();
+            openApprovalModal(decision.requestId);
           } else {
             isNegotiating = false;
             resetCoreNode();
@@ -1733,7 +1889,7 @@
       coreTitle.innerText = "Negotiating...";
       coreStatus.innerText = `REQ: ${req.type}`;
       coreIcon.innerText = "sensors";
-      coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[30px] mb-xs animate-pulse";
+      coreIcon.className = "material-symbols-outlined text-gray-600 text-[30px] mb-xs animate-pulse";
 
       try {
         const res = await fetch("/api/queue/negotiate", {
@@ -1745,15 +1901,20 @@
           const decision = await res.json();
           const stateRes = await fetch("/api/state");
           systemState = await stateRes.json();
-          
+
           const rounds = systemState.negotiation_rounds.filter(r => r.request_id === requestId);
           const bids = systemState.bids.filter(b => b.request_id === requestId);
-          const decObj = systemState.decisions.find(d => d.id === decision.decisionId);
+          const decObj = {
+            winning_resource_id: decision.winning_resource_id,
+            round_num: decision.round_num,
+            downstream_impact_json: JSON.stringify(decision.preemptions || [])
+          };
 
           await animateNegotiation(decObj, rounds, bids);
           isNegotiating = false;
           resetCoreNode();
           renderState();
+          openApprovalModal(requestId);
         } else {
           isNegotiating = false;
           resetCoreNode();
@@ -1781,7 +1942,7 @@
         coreTitle.innerText = `Negotiation R${r}`;
         coreStatus.innerText = "Calculating scores...";
         coreIcon.innerText = "sync";
-        coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[30px] mb-xs animate-spin";
+        coreIcon.className = "material-symbols-outlined text-gray-600 text-[30px] mb-xs animate-spin";
 
         const roundBids = bids.filter(b => b.round_num === r);
         const roundRounds = rounds.filter(rn => rn.round_num === r);
@@ -1856,7 +2017,7 @@
         if (roundRes && roundRes.status === 'BYPASSED') {
           coreStatus.innerText = "Bypassed!";
           coreIcon.innerText = "cancel";
-          coreIcon.className = "material-symbols-outlined text-red-500 text-[30px] mb-xs animate-bounce";
+          coreIcon.className = "material-symbols-outlined text-gray-900 text-[30px] mb-xs animate-bounce";
 
           if (roundRes.bypass_reason.includes("Mediation")) {
             showMediationOverlay(roundRes.bypass_reason);
@@ -1872,15 +2033,15 @@
           const nodeEl = document.getElementById(`node-${groupAgentId}`);
           if (nodeEl) {
             const inner = nodeEl.querySelector('.clay-node');
-            inner.classList.add('border-red-500', 'bg-red-50');
+            inner.classList.add('border-gray-600', 'bg-gray-100');
             await sleep(800);
-            inner.classList.remove('border-red-500', 'bg-red-50');
+            inner.classList.remove('border-gray-600', 'bg-gray-100');
           }
         } else {
-          coreTitle.innerText = "Optimal Allocation";
-          coreStatus.innerText = `Winner: ${decision.winning_resource_id}`;
+          coreTitle.innerText = "Proposal Ready";
+          coreStatus.innerText = `Awaiting Approval: ${decision.winning_resource_id}`;
           coreIcon.innerText = "check_circle";
-          coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[30px] mb-xs";
+          coreIcon.className = "material-symbols-outlined text-gray-600 text-[30px] mb-xs";
 
           if (decision.downstream_impact_json && decision.downstream_impact_json !== '[]') {
             const preempts = JSON.parse(decision.downstream_impact_json);
@@ -1955,7 +2116,7 @@
       coreTitle.innerText = "System Idle";
       coreStatus.innerText = "Awaiting Trigger";
       coreIcon.innerText = "grain";
-      coreIcon.className = "material-symbols-outlined text-[#b05e41] text-[30px] mb-xs";
+      coreIcon.className = "material-symbols-outlined text-gray-600 text-[30px] mb-xs";
     }
 
     // Reset coordinator scenario
