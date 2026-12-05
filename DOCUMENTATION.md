@@ -54,8 +54,8 @@ Authenticates a user and sets a secure HTTP-Only session cookie.
   { "error": "Invalid credentials" }
   ```
 
-#### `GET /api/auth/logout`
-Clears the session cookie, logging the user out.
+#### `POST /api/auth/logout`
+Clears the session cookie and revokes the user's active sessions server-side. POST-only (state-changing + audited).
 - **Response (200 OK)**:
   ```json
   { "success": true }
@@ -221,18 +221,12 @@ Resets the scenario database, clears requests, and re-seeds baseline resources.
 
 ---
 
-## 3. Allowed Security Flaws (Development Build Audit)
+## 3. Security Posture
 
-As a development prototype, several security protocols have been intentionally simplified to facilitate local testing and debugging. **These flaws must be hardened prior to staging or production release.**
+Security hardening for this build (auth, session revocation, brute-force lockout,
+CORS allowlist, CSRF origin checks, prompt-injection fencing, input validation,
+rate limiting, security headers, XSS output escaping) is implemented in
+`src/index.js` and `public/index.html`.
 
-### 🚨 Critical Vulnerability Log
-
-| Vulnerability Type | Description & Dev Implementation | Staging/Production Remedy |
-| :--- | :--- | :--- |
-| **Plaintext Local Secrets** | Local Gemini API keys are stored in plaintext in the `.dev.vars` file in the project root. | Transition to secret binding variables managed in encrypted environments (e.g. `wrangler secret put`). |
-| **Weak Session Token Signing** | Cookies are signed using a default fallback HMAC secret (`"emergency-negotiation-secret-987"`). | Inject a random, unique cryptographic key (`env.SECRET`) in production. |
-| **Lack of CSRF Protection** | The application does not use Anti-CSRF tokens for state-modifying requests (e.g. `/api/negotiate`). | Implement `state` validation tokens or strict SameSite cookies to block cross-site request forgery. |
-| **No Rate Limiting** | Endpoints hitting the Gemini API (`/api/explain`, `/api/negotiate`) have no rate limits. | Implement Cloudflare Rate Limiting rules to protect API budgets from denial-of-service/billing spikes. |
-| **Weak Password Hashing** | User passwords are encrypted with a simple SHA-256 hash. | Transition D1 user storage to use a modern key-derivation function (e.g., `bcrypt` or `PBKDF2`). |
-| **Broad CORS Settings** | The Worker echoes incoming `Origin` headers to facilitate dev builds across localhost ports. | Restrict `Access-Control-Allow-Origin` to the specific hospital domain. |
-| **Read-All Database Explorer** | The UI contains a raw DB Explorer showing all tables. | Limit access to the Explorer to super-administrators, and sanitize sensitive user tables before outputting. |
+The detailed audit log of findings and remediations is maintained internally in
+`SECURITY-NOTES.md` (not distributed with the repository).

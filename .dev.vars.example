@@ -2,3 +2,13 @@
 # Wrangler will automatically load these environment variables into the Worker context.
 
 GEMINI_API_KEY="AIzaSyYourActualGeminiKeyHere"
+
+# Required: HMAC secret for signing session cookies. The worker refuses to
+# serve requests if this is unset. Generate a long random value, e.g.:
+#   openssl rand -hex 32
+# In production, set it with: wrangler secret put SECRET
+SECRET="replace-with-a-long-random-string"
+
+# Optional: bootstraps the 'admin' account on first request if it does not
+# already exist. In production, set it with: wrangler secret put ADMIN_PASSWORD
+ADMIN_PASSWORD="choose-a-strong-admin-password"
